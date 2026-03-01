@@ -2,16 +2,20 @@ import { useState } from 'react';
 import { BUILD_COSTS } from '@/engine/types';
 import { useGameStore } from '@/stores/gameStore';
 
-const RESOURCE_ICONS: Record<string, string> = {
-  wood: '🪵', brick: '🧱', wheat: '🌾', sheep: '🐑', ore: '⛏️',
+const RESOURCE_ICONS: Record<string, { icon: string; label: string }> = {
+  wood: { icon: '🪵', label: 'Wood' },
+  brick: { icon: '🧱', label: 'Brick' },
+  wheat: { icon: '🌾', label: 'Wheat' },
+  sheep: { icon: '🐑', label: 'Sheep' },
+  ore: { icon: '⛏️', label: 'Ore' },
 };
 
-const BUILD_LABELS: Record<string, { emoji: string; label: string }> = {
-  road: { emoji: '🛤', label: 'Road' },
-  settlement: { emoji: '🏠', label: 'Settlement' },
-  city: { emoji: '🏰', label: 'City' },
-  dev_card: { emoji: '🃏', label: 'Dev Card' },
-};
+const BUILD_ITEMS = [
+  { key: 'road', emoji: '🛤️', label: 'Road' },
+  { key: 'settlement', emoji: '🏠', label: 'Settlement' },
+  { key: 'city', emoji: '🏰', label: 'City' },
+  { key: 'dev_card', emoji: '🃏', label: 'Dev Card' },
+];
 
 export function BuildCostsCard() {
   const [open, setOpen] = useState(false);
@@ -29,31 +33,46 @@ export function BuildCostsCard() {
     <div className="absolute top-3 left-3 z-20">
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-9 h-9 rounded-lg bg-card/90 backdrop-blur-sm border border-border flex items-center justify-center text-lg shadow-md hover:bg-card transition-colors"
+        className="w-10 h-10 rounded-xl bg-card/90 backdrop-blur-sm border border-border flex items-center justify-center text-lg shadow-md hover:scale-105 active:scale-95 transition-all"
         title="Build costs"
       >
-        📋
+        {open ? '✕' : '📋'}
       </button>
 
       {open && (
         <div
-          className="mt-2 rounded-lg bg-card/95 backdrop-blur-sm p-3 shadow-lg w-52 border-2"
-          style={{ borderColor: playerColor }}
+          className="mt-2 rounded-xl bg-card/95 backdrop-blur-md shadow-xl w-56 overflow-hidden"
+          style={{ borderWidth: 2, borderStyle: 'solid', borderColor: playerColor, boxShadow: `0 4px 20px -4px ${playerColor}44` }}
         >
-          <h3 className="font-bold text-sm text-card-foreground mb-2">Build Costs</h3>
-          <div className="space-y-2">
-            {Object.entries(BUILD_COSTS).map(([key, cost]) => {
-              const info = BUILD_LABELS[key];
-              if (!info) return null;
+          {/* Header */}
+          <div
+            className="px-3 py-2 text-center"
+            style={{ background: `linear-gradient(135deg, ${playerColor}22, ${playerColor}11)` }}
+          >
+            <h3 className="font-bold text-sm text-card-foreground tracking-wide uppercase">Build Costs</h3>
+          </div>
+
+          {/* Items */}
+          <div className="p-2 space-y-1">
+            {BUILD_ITEMS.map(({ key, emoji, label }) => {
+              const cost = BUILD_COSTS[key];
+              if (!cost) return null;
               return (
-                <div key={key} className="flex items-center gap-2">
-                  <span className="text-sm w-24 text-card-foreground">
-                    {info.emoji} {info.label}
-                  </span>
-                  <div className="flex gap-1">
+                <div
+                  key={key}
+                  className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 bg-muted/40 hover:bg-muted/70 transition-colors"
+                >
+                  <span className="text-base">{emoji}</span>
+                  <span className="text-xs font-semibold text-card-foreground flex-1">{label}</span>
+                  <div className="flex gap-1.5">
                     {Object.entries(cost).map(([res, count]) => (
-                      <span key={res} className="text-xs" title={res}>
-                        {RESOURCE_ICONS[res]}×{count}
+                      <span
+                        key={res}
+                        className="inline-flex items-center gap-0.5 bg-card rounded-md px-1.5 py-0.5 text-xs border border-border/60"
+                        title={RESOURCE_ICONS[res]?.label}
+                      >
+                        <span className="text-sm leading-none">{RESOURCE_ICONS[res]?.icon}</span>
+                        <span className="font-bold text-card-foreground">{count}</span>
                       </span>
                     ))}
                   </div>
