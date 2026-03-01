@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import { useGameStore } from '@/stores/gameStore';
+import { DevCardType, ALL_RESOURCES, ResourceType } from '@/engine/types';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+
+const NAMES: Record<DevCardType, string> = {
+  knight: '⚔️ Knight', road_building: '🛤 Road Building',
+  year_of_plenty: '🎁 Year of Plenty', monopoly: '💰 Monopoly', victory_point: '⭐ VP',
+};
+
+export function DevCardDialog({ onClose }: { onClose: () => void }) {
+  const state = useGameStore(s => s.state);
+  const playDevCard = useGameStore(s => s.playDevCard);
+  const [sel, setSel] = useState<DevCardType | null>(null);
+  const [r1, setR1] = useState<ResourceType>('wood');
+  const [r2, setR2] = useState<ResourceType>('wood');
+  const [mRes, setMRes] = useState<ResourceType>('wood');
+
+  if (!state) return null;
+  const playable = state.players[state.currentPlayer].devCards.filter(c => c !== 'victory_point');
+  const unique = [...new Set(playable)];
+
+  const handlePlay = () => {
+    if (!sel) return;
+    if (sel === 'year_of_plenty') playDevCard(sel, { r1, r2 });
+    else if (sel === 'monopoly') playDevCard(sel, { resource: mRes });
+    else playDevCard(sel);
+    onClose();
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Play Development Card</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          {unique.map(card => (
+            <button key={card} onClick={() => setSel(card)}
+              className={`w-full text-left p-2 rounded border text-sm ${sel === card ? 'border-primary bg-primary/10' : 'border-border'}`}>
+              {NAMES[card]} (×{playable.filter(c => c === card).length})
+            </button>
+          ))}
+          {sel === 'year_of_plenty' && (
+            <div className="flex gap-2">
+              <select value={r1} onChange={e => setR1(e.target.value as ResourceType)} className="border rounded p-1 text-sm flex-1 bg-background text-foreground">
+                {ALL_RESOURCES.map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+              <select value={r2} onChange={e => setR2(e.target.value as ResourceType)} className="border rounded p-1 text-sm flex-1 bg-background text-foreground">
+                {ALL_RESOURCES.map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+          )}
+          {sel === 'monopoly' && (
+            <select value={mRes} onChange={e => setMRes(e.target.value as ResourceType)} className="border rounded p-1 text-sm w-full bg-background text-foreground">
+              {ALL_RESOURCES.map(r => <option key={r} value={r}>{r}</option>)}
+            </select>
+          )}
+          <Button onClick={handlePlay} disabled={!sel} className="w-full">Play Card</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
