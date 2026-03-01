@@ -3,8 +3,10 @@ import { useGameStore } from '@/stores/gameStore';
 import { BUILD_COSTS, canAfford } from '@/engine/types';
 import { Button } from '@/components/ui/button';
 import { TradeDialog } from './TradeDialog';
+import { PlayerTradeDialog } from './PlayerTradeDialog';
 import { DevCardDialog } from './DevCardDialog';
 import { DiscardDialog } from './DiscardDialog';
+import { TradeOfferBanner } from './TradeOfferBanner';
 
 export function ActionTray() {
   const state = useGameStore(s => s.state);
@@ -12,7 +14,8 @@ export function ActionTray() {
   const networkMode = useGameStore(s => s.networkMode);
   const localPlayerId = useGameStore(s => s.localPlayerId);
   const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget } = useGameStore();
-  const [showTrade, setShowTrade] = useState(false);
+  const [showBankTrade, setShowBankTrade] = useState(false);
+  const [showPlayerTrade, setShowPlayerTrade] = useState(false);
   const [showDev, setShowDev] = useState(false);
 
   if (!state) return null;
@@ -62,7 +65,8 @@ export function ActionTray() {
                 disabled={!canAfford(myPlayer.resources, BUILD_COSTS.city) || myPlayer.citiesLeft === 0}>🏰 City</Button>
               <Button variant="outline" size="sm" onClick={buyDevCard}
                 disabled={!canAfford(myPlayer.resources, BUILD_COSTS.dev_card) || state.devCardDeck.length === 0}>🃏 Dev Card</Button>
-              <Button variant="outline" size="sm" onClick={() => setShowTrade(true)}>🔄 Trade</Button>
+              <Button variant="outline" size="sm" onClick={() => setShowBankTrade(true)}>🏦 Bank</Button>
+              <Button variant="outline" size="sm" onClick={() => setShowPlayerTrade(true)}>🤝 Trade</Button>
               <Button variant="outline" size="sm" onClick={() => setShowDev(true)}
                 disabled={myPlayer.devCards.filter(c => c !== 'victory_point').length === 0 || myPlayer.devCardPlayedThisTurn}>⚡ Play Card</Button>
               <Button onClick={endTurn} className="col-span-2" variant="secondary">✅ End Turn</Button>
@@ -90,7 +94,10 @@ export function ActionTray() {
         .filter(id => networkMode === 'local' || id === localPlayerId)
         .map(id => <DiscardDialog key={id} playerId={id} />)}
 
-      {showTrade && <TradeDialog onClose={() => setShowTrade(false)} />}
+      <TradeOfferBanner />
+
+      {showBankTrade && <TradeDialog onClose={() => setShowBankTrade(false)} />}
+      {showPlayerTrade && <PlayerTradeDialog onClose={() => setShowPlayerTrade(false)} />}
       {showDev && <DevCardDialog onClose={() => setShowDev(false)} />}
     </div>
   );

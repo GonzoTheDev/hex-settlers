@@ -81,11 +81,42 @@ export function HexBoard() {
         })}
 
         {/* Port labels */}
-        {Object.values(state.vertices).filter(v => v.port).map(v => (
-          <g key={`p-${v.key}`}>
-            <circle cx={v.x} cy={v.y} r={5} fill="#fff8e1" stroke="#795548" strokeWidth={0.8} opacity={0.7} />
-          </g>
-        ))}
+        {(() => {
+          // Group port vertices by edge to show one label per port
+          const portEdges: { v1: typeof state.vertices[string]; v2: typeof state.vertices[string]; port: NonNullable<typeof state.vertices[string]['port']> }[] = [];
+          const seen = new Set<string>();
+          for (const v of Object.values(state.vertices)) {
+            if (!v.port) continue;
+            for (const adjKey of v.adjacentVertexKeys) {
+              const adj = state.vertices[adjKey];
+              if (adj?.port?.type === v.port.type) {
+                const pairKey = v.key < adjKey ? `${v.key}|${adjKey}` : `${adjKey}|${v.key}`;
+                if (!seen.has(pairKey)) {
+                  seen.add(pairKey);
+                  portEdges.push({ v1: v, v2: adj, port: v.port });
+                }
+              }
+            }
+          }
+          const PORT_ICON: Record<string, string> = { generic: '❓', wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
+          return portEdges.map(({ v1, v2, port }, i) => {
+            const mx = (v1.x + v2.x) / 2;
+            const my = (v1.y + v2.y) / 2;
+            // Push label outward from center
+            const dist = Math.sqrt(mx * mx + my * my) || 1;
+            const lx = mx + (mx / dist) * 18;
+            const ly = my + (my / dist) * 18;
+            return (
+              <g key={`port-${i}`}>
+                <line x1={v1.x} y1={v1.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5} strokeDasharray="3,2" opacity={0.5} />
+                <line x1={v2.x} y1={v2.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5} strokeDasharray="3,2" opacity={0.5} />
+                <circle cx={lx} cy={ly} r={14} fill="#fff8e1" stroke="#795548" strokeWidth={1.2} />
+                <text x={lx} y={ly - 2} textAnchor="middle" fontSize={10}>{PORT_ICON[port.type]}</text>
+                <text x={lx} y={ly + 9} textAnchor="middle" fontSize={7} fontWeight="bold" fill="#5d4037">{port.ratio}:1</text>
+              </g>
+            );
+          });
+        })()}
 
         {/* Roads */}
         {Object.values(state.edges).filter(e => e.road).map(e => (
