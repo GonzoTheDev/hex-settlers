@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button';
 
 const Game = () => {
   const state = useGameStore(s => s.state);
+  const roomCode = useGameStore(s => s.roomCode);
+  const networkMode = useGameStore(s => s.networkMode);
+  const leaveRoom = useGameStore(s => s.leaveRoom);
   const navigate = useNavigate();
 
   if (!state) {
@@ -21,6 +24,11 @@ const Game = () => {
     );
   }
 
+  const handleLeave = () => {
+    if (networkMode !== 'local') leaveRoom();
+    navigate('/');
+  };
+
   return (
     <div className="h-screen flex flex-col lg:flex-row bg-background overflow-hidden">
       <div className="flex-1 min-h-0 p-2">
@@ -29,8 +37,16 @@ const Game = () => {
       <div className="lg:w-80 w-full lg:h-screen overflow-y-auto border-l border-border bg-card/30 p-3 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-lg text-foreground">⬡ Hex Settlers</h2>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/')}>← Lobby</Button>
+          <Button variant="ghost" size="sm" onClick={handleLeave}>← Leave</Button>
         </div>
+
+        {roomCode && (
+          <div className="bg-accent/10 border border-accent/30 rounded-lg px-3 py-1.5 text-center">
+            <span className="text-xs text-muted-foreground">Room: </span>
+            <span className="font-mono font-bold tracking-widest text-accent">{roomCode}</span>
+          </div>
+        )}
+
         <ActionTray />
         <PlayerPanel />
         <GameLog />
