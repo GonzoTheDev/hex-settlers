@@ -125,13 +125,7 @@ const Lobby = () => {
                       <ColorPicker
                         selected={p.color}
                         taken={takenLobbyColors}
-                        onChange={(c) => {
-                          if (store.networkMode === 'host') {
-                            store.setLobbyPlayerColor(i, c);
-                          } else {
-                            store.session?.send('lobby_color_change', { playerIndex: i, color: c });
-                          }
-                        }}
+                        onChange={(c) => store.setLobbyPlayerColor(i, c)}
                       />
                     )}
                   </div>

@@ -186,9 +186,13 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     setLobbyPlayerColor: (playerIndex, color) => {
       const { lobbyPlayers, networkMode, session } = get();
+      if (networkMode === 'client') {
+        session?.send('lobby_color_change', { playerIndex, color });
+        return;
+      }
       const updated = lobbyPlayers.map((p, i) => i === playerIndex ? { ...p, color } : p);
       set({ lobbyPlayers: updated });
-      if (networkMode === 'host') session?.send('lobby_update', updated);
+      session?.send('lobby_update', updated);
     },
 
     startGame: (names, colors, timerSeconds) => {
