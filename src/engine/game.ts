@@ -23,14 +23,14 @@ function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function createGame(playerNames: string[]): GameState {
+export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null): GameState {
   const size = 50;
   const hexes = generateHexes();
   const { vertices, edges } = buildTopology(hexes, size);
   const desertHex = hexes.find(h => h.terrain === 'desert')!;
 
   const players: PlayerState[] = playerNames.map((name, i) => ({
-    id: i, name, color: PLAYER_COLORS[i],
+    id: i, name, color: playerColors?.[i] ?? PLAYER_COLORS[i],
     resources: emptyResources(), devCards: [],
     knightsPlayed: 0, hasLongestRoad: false, hasLargestArmy: false, longestRoadLength: 0,
     ports: [], settlementsLeft: 5, citiesLeft: 4, roadsLeft: 15,
@@ -46,6 +46,7 @@ export function createGame(playerNames: string[]): GameState {
     turnNumber: 0, winner: null,
     log: ['Game started!'], pendingDiscards: [], stealTargets: [],
     roadBuildingLeft: 0, hexSize: size,
+    turnTimerSeconds: turnTimerSeconds ?? null, turnStartedAt: turnTimerSeconds ? Date.now() : null,
   };
 }
 
@@ -372,13 +373,19 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
 
 export function endTurn(state: GameState): GameState {
   const s = deepClone(state);
-  s.currentPlayer = (s.currentPlayer + 1) % s.players.length;
+  // Skip resigned players
+  let next = (s.currentPlayer + 1) % s.players.length;
+  while (s.players[next].resigned && next !== s.currentPlayer) {
+    next = (next + 1) % s.players.length;
+  }
+  s.currentPlayer = next;
   s.phase = 'roll';
   s.dice = null;
   s.turnNumber++;
   s.players.forEach(p => { p.devCardBoughtThisTurn = false; p.devCardPlayedThisTurn = false; });
   s.roadBuildingLeft = 0;
   s.log = [...s.log, `${s.players[s.currentPlayer].name}'s turn`];
+  if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
   return s;
 }
 
