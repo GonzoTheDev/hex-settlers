@@ -9,14 +9,19 @@ import { DiscardDialog } from './DiscardDialog';
 export function ActionTray() {
   const state = useGameStore(s => s.state);
   const mode = useGameStore(s => s.mode);
+  const networkMode = useGameStore(s => s.networkMode);
+  const localPlayerId = useGameStore(s => s.localPlayerId);
   const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget } = useGameStore();
   const [showTrade, setShowTrade] = useState(false);
   const [showDev, setShowDev] = useState(false);
 
   if (!state) return null;
+
   const p = state.players[state.currentPlayer];
   const isSetup = state.phase.startsWith('setup');
   const isMain = state.phase === 'main';
+  const isMyTurn = networkMode === 'local' || state.currentPlayer === localPlayerId;
+  const myPlayer = networkMode === 'local' ? p : state.players[localPlayerId];
 
   return (
     <div className="space-y-3">
@@ -24,11 +29,13 @@ export function ActionTray() {
         <div className="font-bold text-sm">{p.name}'s Turn</div>
         <div className="text-xs opacity-80">
           {isSetup && 'Setup — Place settlement & road'}
-          {state.phase === 'roll' && 'Roll the dice!'}
+          {state.phase === 'roll' && (isMyTurn ? 'Roll the dice!' : `Waiting for ${p.name}…`)}
           {state.phase === 'robber_discard' && 'Discard excess cards'}
-          {state.phase === 'robber_move' && 'Move the bandit to a hex!'}
-          {state.phase === 'robber_steal' && 'Choose who to steal from'}
-          {isMain && (mode === 'road_building' ? `Place roads (${state.roadBuildingLeft} left)` : 'Trade, build, or end turn')}
+          {state.phase === 'robber_move' && (isMyTurn ? 'Move the bandit to a hex!' : `${p.name} is moving the bandit…`)}
+          {state.phase === 'robber_steal' && (isMyTurn ? 'Choose who to steal from' : `${p.name} is stealing…`)}
+          {isMain && (isMyTurn
+            ? (mode === 'road_building' ? `Place roads (${state.roadBuildingLeft} left)` : 'Trade, build, or end turn')
+            : `Waiting for ${p.name}…`)}
           {state.phase === 'finished' && `🎉 ${state.players[state.winner!]?.name} wins!`}
         </div>
       </div>
@@ -41,32 +48,34 @@ export function ActionTray() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
-        {state.phase === 'roll' && <Button onClick={rollDice} className="col-span-2">🎲 Roll Dice</Button>}
+      {isMyTurn && (
+        <div className="grid grid-cols-2 gap-2">
+          {state.phase === 'roll' && <Button onClick={rollDice} className="col-span-2">🎲 Roll Dice</Button>}
 
-        {isMain && !['place_road', 'place_settlement', 'place_city', 'road_building', 'move_robber'].includes(mode) && (
-          <>
-            <Button variant="outline" size="sm" onClick={enterBuildRoad}
-              disabled={!canAfford(p.resources, BUILD_COSTS.road) || p.roadsLeft === 0}>🛤 Road</Button>
-            <Button variant="outline" size="sm" onClick={enterBuildSettlement}
-              disabled={!canAfford(p.resources, BUILD_COSTS.settlement) || p.settlementsLeft === 0}>🏠 Settlement</Button>
-            <Button variant="outline" size="sm" onClick={enterBuildCity}
-              disabled={!canAfford(p.resources, BUILD_COSTS.city) || p.citiesLeft === 0}>🏰 City</Button>
-            <Button variant="outline" size="sm" onClick={buyDevCard}
-              disabled={!canAfford(p.resources, BUILD_COSTS.dev_card) || state.devCardDeck.length === 0}>🃏 Dev Card</Button>
-            <Button variant="outline" size="sm" onClick={() => setShowTrade(true)}>🔄 Trade</Button>
-            <Button variant="outline" size="sm" onClick={() => setShowDev(true)}
-              disabled={p.devCards.filter(c => c !== 'victory_point').length === 0 || p.devCardPlayedThisTurn}>⚡ Play Card</Button>
-            <Button onClick={endTurn} className="col-span-2" variant="secondary">✅ End Turn</Button>
-          </>
-        )}
+          {isMain && !['place_road', 'place_settlement', 'place_city', 'road_building', 'move_robber'].includes(mode) && (
+            <>
+              <Button variant="outline" size="sm" onClick={enterBuildRoad}
+                disabled={!canAfford(myPlayer.resources, BUILD_COSTS.road) || myPlayer.roadsLeft === 0}>🛤 Road</Button>
+              <Button variant="outline" size="sm" onClick={enterBuildSettlement}
+                disabled={!canAfford(myPlayer.resources, BUILD_COSTS.settlement) || myPlayer.settlementsLeft === 0}>🏠 Settlement</Button>
+              <Button variant="outline" size="sm" onClick={enterBuildCity}
+                disabled={!canAfford(myPlayer.resources, BUILD_COSTS.city) || myPlayer.citiesLeft === 0}>🏰 City</Button>
+              <Button variant="outline" size="sm" onClick={buyDevCard}
+                disabled={!canAfford(myPlayer.resources, BUILD_COSTS.dev_card) || state.devCardDeck.length === 0}>🃏 Dev Card</Button>
+              <Button variant="outline" size="sm" onClick={() => setShowTrade(true)}>🔄 Trade</Button>
+              <Button variant="outline" size="sm" onClick={() => setShowDev(true)}
+                disabled={myPlayer.devCards.filter(c => c !== 'victory_point').length === 0 || myPlayer.devCardPlayedThisTurn}>⚡ Play Card</Button>
+              <Button onClick={endTurn} className="col-span-2" variant="secondary">✅ End Turn</Button>
+            </>
+          )}
 
-        {['place_road', 'place_settlement', 'place_city'].includes(mode) && (
-          <Button variant="ghost" size="sm" onClick={cancelMode} className="col-span-2">Cancel</Button>
-        )}
-      </div>
+          {['place_road', 'place_settlement', 'place_city'].includes(mode) && (
+            <Button variant="ghost" size="sm" onClick={cancelMode} className="col-span-2">Cancel</Button>
+          )}
+        </div>
+      )}
 
-      {state.phase === 'robber_steal' && (
+      {state.phase === 'robber_steal' && isMyTurn && (
         <div className="space-y-1">
           <p className="text-sm text-center text-card-foreground">Steal from:</p>
           {state.stealTargets.map(id => (
@@ -77,9 +86,9 @@ export function ActionTray() {
         </div>
       )}
 
-      {state.phase === 'robber_discard' && state.pendingDiscards.map(id => (
-        <DiscardDialog key={id} playerId={id} />
-      ))}
+      {state.phase === 'robber_discard' && state.pendingDiscards
+        .filter(id => networkMode === 'local' || id === localPlayerId)
+        .map(id => <DiscardDialog key={id} playerId={id} />)}
 
       {showTrade && <TradeDialog onClose={() => setShowTrade(false)} />}
       {showDev && <DevCardDialog onClose={() => setShowDev(false)} />}

@@ -1,14 +1,29 @@
 import { create } from 'zustand';
 import type { GameState, ResourceType, DevCardType } from '../engine/types';
+import { PLAYER_COLORS } from '../engine/types';
 import * as Engine from '../engine/game';
+import { GameSession, generateCode } from '../network/session';
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
+
+interface LobbyPlayer { name: string; color: string; clientId?: string }
 
 interface GameStore {
   state: GameState | null;
   mode: Mode;
   validTargets: string[];
+  networkMode: 'local' | 'host' | 'client';
+  session: GameSession | null;
+  localPlayerId: number;
+  roomCode: string | null;
+  lobbyPlayers: LobbyPlayer[];
+  clientId: string | null;
+
   startGame: (names: string[]) => void;
+  createRoom: (hostName: string) => Promise<void>;
+  joinRoom: (code: string, playerName: string) => Promise<void>;
+  startNetworkGame: () => void;
+  leaveRoom: () => void;
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
   onHexClick: (key: string) => void;
@@ -25,128 +40,297 @@ interface GameStore {
   selectStealTarget: (playerId: number) => void;
 }
 
-export const useGameStore = create<GameStore>()((set, get) => ({
-  state: null, mode: 'none', validTargets: [],
-
-  startGame: (names) => {
-    const state = Engine.createGame(names);
-    set({ state, mode: 'setup_settlement', validTargets: Engine.getValidSetupVertices(state) });
-  },
-
-  onVertexClick: (key) => {
-    const { state, mode, validTargets } = get();
-    if (!state || !validTargets.includes(key)) return;
-
-    if (mode === 'setup_settlement') {
-      const ns = Engine.placeSetupSettlement(state, key);
-      set({ state: ns, mode: 'setup_road', validTargets: Engine.getValidSetupEdges(ns, key) });
-    } else if (mode === 'place_settlement') {
-      set({ state: Engine.buildSettlement(state, state.currentPlayer, key), mode: 'none', validTargets: [] });
-    } else if (mode === 'place_city') {
-      set({ state: Engine.buildCity(state, state.currentPlayer, key), mode: 'none', validTargets: [] });
+export const useGameStore = create<GameStore>()((set, get) => {
+  const broadcast = () => {
+    const { session, networkMode, state } = get();
+    if (networkMode === 'host' && session && state) {
+      session.send('state_update', state);
     }
-  },
+  };
 
-  onEdgeClick: (key) => {
-    const { state, mode, validTargets } = get();
-    if (!state || !validTargets.includes(key)) return;
+  const deriveMode = (state: GameState, pid: number): { mode: Mode; validTargets: string[] } => {
+    if (state.currentPlayer !== pid && state.phase !== 'robber_discard') {
+      return { mode: 'none', validTargets: [] };
+    }
+    switch (state.phase) {
+      case 'setup_settlement':
+        return { mode: 'setup_settlement', validTargets: Engine.getValidSetupVertices(state) };
+      case 'setup_road':
+        return { mode: 'setup_road', validTargets: state.setupPlacedVertex ? Engine.getValidSetupEdges(state, state.setupPlacedVertex) : [] };
+      case 'robber_move':
+        return { mode: 'move_robber', validTargets: [] };
+      default:
+        return { mode: 'none', validTargets: [] };
+    }
+  };
 
-    if (mode === 'setup_road') {
-      const ns = Engine.placeSetupRoad(state, key);
-      if (ns.phase === 'setup_settlement') {
-        set({ state: ns, mode: 'setup_settlement', validTargets: Engine.getValidSetupVertices(ns) });
-      } else {
-        set({ state: ns, mode: 'none', validTargets: [] });
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const handleIntent = (intent: any) => {
+    const { state } = get();
+    if (!state) return;
+    const pid = intent.playerId as number;
+    let ns: GameState | null = null;
+
+    switch (intent.action) {
+      case 'rollDice':
+        if (state.currentPlayer === pid && state.phase === 'roll') ns = Engine.rollDice(state);
+        break;
+      case 'placeSetupSettlement': ns = Engine.placeSetupSettlement(state, intent.key); break;
+      case 'placeSetupRoad': ns = Engine.placeSetupRoad(state, intent.key); break;
+      case 'buildRoad': ns = Engine.buildRoad(state, pid, intent.key, !!intent.free); break;
+      case 'buildSettlement': ns = Engine.buildSettlement(state, pid, intent.key); break;
+      case 'buildCity': ns = Engine.buildCity(state, pid, intent.key); break;
+      case 'buyDevCard': ns = Engine.buyDevCard(state, pid); break;
+      case 'playKnight': ns = Engine.playKnight(state, pid); break;
+      case 'playRoadBuilding': ns = Engine.playRoadBuilding(state, pid); break;
+      case 'playYearOfPlenty': ns = Engine.playYearOfPlenty(state, pid, intent.r1, intent.r2); break;
+      case 'playMonopoly': ns = Engine.playMonopoly(state, pid, intent.resource); break;
+      case 'bankTrade': ns = Engine.bankTrade(state, pid, intent.give, intent.recv); break;
+      case 'endTurn': if (state.currentPlayer === pid) ns = Engine.endTurn(state); break;
+      case 'moveRobber': ns = Engine.moveRobber(state, intent.hexKey); break;
+      case 'submitDiscard': ns = Engine.discardHalf(state, pid, intent.cards); break;
+      case 'selectStealTarget': ns = Engine.stealFromPlayer(state, intent.targetId); break;
+    }
+
+    if (ns) {
+      const dm = deriveMode(ns, get().localPlayerId);
+      set({ state: ns, ...dm });
+      get().session?.send('state_update', ns);
+    }
+  };
+
+  const handleMessage = (type: string, data: any) => {
+    const store = get();
+
+    if (store.networkMode === 'host') {
+      if (type === 'join_request') {
+        if (store.lobbyPlayers.length >= 4) return;
+        const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[store.lobbyPlayers.length], clientId: data.clientId }];
+        set({ lobbyPlayers: players });
+        store.session?.send('lobby_update', players);
+      } else if (type === 'intent') {
+        handleIntent(data);
       }
-    } else if (mode === 'place_road' || mode === 'road_building') {
-      const free = mode === 'road_building';
-      const ns = Engine.buildRoad(state, state.currentPlayer, key, free);
-      if (ns.roadBuildingLeft > 0) {
+    }
+
+    if (store.networkMode === 'client') {
+      if (type === 'lobby_update') {
+        const players = data as LobbyPlayer[];
+        const myIdx = players.findIndex((p: LobbyPlayer) => p.clientId === store.clientId);
+        set({ lobbyPlayers: players, localPlayerId: myIdx >= 0 ? myIdx : store.localPlayerId });
+      } else if (type === 'state_update') {
+        const state = data as GameState;
+        const dm = deriveMode(state, get().localPlayerId);
+        set({ state, ...dm });
+      }
+    }
+  };
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+
+  return {
+    state: null, mode: 'none' as Mode, validTargets: [] as string[],
+    networkMode: 'local' as const, session: null, localPlayerId: 0,
+    roomCode: null, lobbyPlayers: [] as LobbyPlayer[], clientId: null,
+
+    startGame: (names) => {
+      const state = Engine.createGame(names);
+      set({ state, mode: 'setup_settlement', validTargets: Engine.getValidSetupVertices(state), networkMode: 'local', localPlayerId: 0 });
+    },
+
+    createRoom: async (hostName) => {
+      const code = generateCode();
+      const session = new GameSession(code, handleMessage);
+      await session.connect();
+      set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null });
+    },
+
+    joinRoom: async (code, playerName) => {
+      const cid = crypto.randomUUID();
+      const session = new GameSession(code, handleMessage);
+      await session.connect();
+      set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid });
+      session.send('join_request', { name: playerName, clientId: cid });
+    },
+
+    startNetworkGame: () => {
+      const { lobbyPlayers, session, networkMode } = get();
+      if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
+      const state = Engine.createGame(lobbyPlayers.map(p => p.name));
+      const dm = deriveMode(state, 0);
+      set({ state, ...dm });
+      session?.send('state_update', state);
+    },
+
+    leaveRoom: () => {
+      get().session?.disconnect();
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null });
+    },
+
+    onVertexClick: (key) => {
+      const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
+      if (!state || !validTargets.includes(key)) return;
+
+      if (networkMode === 'client') {
+        const action = mode === 'setup_settlement' ? 'placeSetupSettlement' : mode === 'place_settlement' ? 'buildSettlement' : 'buildCity';
+        session?.send('intent', { action, key, playerId: localPlayerId });
+        set({ mode: 'none', validTargets: [] });
+        return;
+      }
+
+      if (mode === 'setup_settlement') {
+        const ns = Engine.placeSetupSettlement(state, key);
+        set({ state: ns, mode: 'setup_road', validTargets: Engine.getValidSetupEdges(ns, key) });
+        broadcast();
+      } else if (mode === 'place_settlement') {
+        set({ state: Engine.buildSettlement(state, state.currentPlayer, key), mode: 'none', validTargets: [] });
+        broadcast();
+      } else if (mode === 'place_city') {
+        set({ state: Engine.buildCity(state, state.currentPlayer, key), mode: 'none', validTargets: [] });
+        broadcast();
+      }
+    },
+
+    onEdgeClick: (key) => {
+      const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
+      if (!state || !validTargets.includes(key)) return;
+
+      if (networkMode === 'client') {
+        const action = mode === 'setup_road' ? 'placeSetupRoad' : 'buildRoad';
+        session?.send('intent', { action, key, playerId: localPlayerId, free: mode === 'road_building' });
+        set({ mode: 'none', validTargets: [] });
+        return;
+      }
+
+      if (mode === 'setup_road') {
+        const ns = Engine.placeSetupRoad(state, key);
+        if (ns.phase === 'setup_settlement') {
+          set({ state: ns, mode: 'setup_settlement', validTargets: Engine.getValidSetupVertices(ns) });
+        } else {
+          set({ state: ns, mode: 'none', validTargets: [] });
+        }
+        broadcast();
+      } else if (mode === 'place_road' || mode === 'road_building') {
+        const free = mode === 'road_building';
+        const ns = Engine.buildRoad(state, state.currentPlayer, key, free);
+        if (ns.roadBuildingLeft > 0) {
+          set({ state: ns, mode: 'road_building', validTargets: Engine.getValidRoadEdges(ns, ns.currentPlayer) });
+        } else {
+          set({ state: ns, mode: 'none', validTargets: [] });
+        }
+        broadcast();
+      }
+    },
+
+    onHexClick: (key) => {
+      const { state, mode, networkMode, session, localPlayerId } = get();
+      if (!state || mode !== 'move_robber' || key === state.robberHex) return;
+
+      if (networkMode === 'client') {
+        session?.send('intent', { action: 'moveRobber', hexKey: key, playerId: localPlayerId });
+        set({ mode: 'none' });
+        return;
+      }
+
+      set({ state: Engine.moveRobber(state, key), mode: 'none', validTargets: [] });
+      broadcast();
+    },
+
+    rollDice: () => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state || state.phase !== 'roll') return;
+      if (networkMode === 'client') { session?.send('intent', { action: 'rollDice', playerId: localPlayerId }); return; }
+      const ns = Engine.rollDice(state);
+      set({ state: ns, mode: ns.phase === 'robber_move' ? 'move_robber' : 'none', validTargets: [] });
+      broadcast();
+    },
+
+    endTurn: () => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state || state.phase !== 'main') return;
+      if (networkMode === 'client') { session?.send('intent', { action: 'endTurn', playerId: localPlayerId }); return; }
+      set({ state: Engine.endTurn(state), mode: 'none', validTargets: [] });
+      broadcast();
+    },
+
+    enterBuildRoad: () => {
+      const { state, networkMode, localPlayerId } = get();
+      if (!state) return;
+      const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+      set({ mode: 'place_road', validTargets: Engine.getValidRoadEdges(state, pid) });
+    },
+
+    enterBuildSettlement: () => {
+      const { state, networkMode, localPlayerId } = get();
+      if (!state) return;
+      const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+      set({ mode: 'place_settlement', validTargets: Engine.getValidSettlementVertices(state, pid) });
+    },
+
+    enterBuildCity: () => {
+      const { state, networkMode, localPlayerId } = get();
+      if (!state) return;
+      const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+      set({ mode: 'place_city', validTargets: Engine.getValidCityVertices(state, pid) });
+    },
+
+    cancelMode: () => set({ mode: 'none', validTargets: [] }),
+
+    buyDevCard: () => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state) return;
+      if (networkMode === 'client') { session?.send('intent', { action: 'buyDevCard', playerId: localPlayerId }); return; }
+      set({ state: Engine.buyDevCard(state, state.currentPlayer) });
+      broadcast();
+    },
+
+    playDevCard: (card, params) => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state) return;
+
+      if (networkMode === 'client') {
+        if (card === 'knight') session?.send('intent', { action: 'playKnight', playerId: localPlayerId });
+        else if (card === 'road_building') session?.send('intent', { action: 'playRoadBuilding', playerId: localPlayerId });
+        else if (card === 'year_of_plenty') session?.send('intent', { action: 'playYearOfPlenty', playerId: localPlayerId, r1: params?.r1, r2: params?.r2 });
+        else if (card === 'monopoly') session?.send('intent', { action: 'playMonopoly', playerId: localPlayerId, resource: params?.resource });
+        return;
+      }
+
+      if (card === 'knight') {
+        set({ state: Engine.playKnight(state, state.currentPlayer), mode: 'move_robber', validTargets: [] });
+      } else if (card === 'road_building') {
+        const ns = Engine.playRoadBuilding(state, state.currentPlayer);
         set({ state: ns, mode: 'road_building', validTargets: Engine.getValidRoadEdges(ns, ns.currentPlayer) });
-      } else {
-        set({ state: ns, mode: 'none', validTargets: [] });
+      } else if (card === 'year_of_plenty' && params?.r1 && params?.r2) {
+        set({ state: Engine.playYearOfPlenty(state, state.currentPlayer, params.r1 as ResourceType, params.r2 as ResourceType) });
+      } else if (card === 'monopoly' && params?.resource) {
+        set({ state: Engine.playMonopoly(state, state.currentPlayer, params.resource as ResourceType) });
       }
-    }
-  },
+      broadcast();
+    },
 
-  onHexClick: (key) => {
-    const { state, mode } = get();
-    if (!state || mode !== 'move_robber') return;
-    if (key === state.robberHex) return;
-    const ns = Engine.moveRobber(state, key);
-    set({ state: ns, mode: 'none', validTargets: [] });
-  },
+    bankTrade: (give, recv) => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state) return;
+      if (networkMode === 'client') { session?.send('intent', { action: 'bankTrade', playerId: localPlayerId, give, recv }); return; }
+      set({ state: Engine.bankTrade(state, state.currentPlayer, give, recv) });
+      broadcast();
+    },
 
-  rollDice: () => {
-    const { state } = get();
-    if (!state || state.phase !== 'roll') return;
-    const ns = Engine.rollDice(state);
-    set({ state: ns, mode: ns.phase === 'robber_move' ? 'move_robber' : 'none', validTargets: [] });
-  },
+    submitDiscard: (playerId, cards) => {
+      const { state, networkMode, session } = get();
+      if (!state) return;
+      if (networkMode === 'client') { session?.send('intent', { action: 'submitDiscard', playerId, cards }); return; }
+      const ns = Engine.discardHalf(state, playerId, cards);
+      set({ state: ns, mode: ns.phase === 'robber_move' ? 'move_robber' : get().mode, validTargets: [] });
+      broadcast();
+    },
 
-  endTurn: () => {
-    const { state } = get();
-    if (!state || state.phase !== 'main') return;
-    set({ state: Engine.endTurn(state), mode: 'none', validTargets: [] });
-  },
-
-  enterBuildRoad: () => {
-    const { state } = get();
-    if (!state) return;
-    set({ mode: 'place_road', validTargets: Engine.getValidRoadEdges(state, state.currentPlayer) });
-  },
-
-  enterBuildSettlement: () => {
-    const { state } = get();
-    if (!state) return;
-    set({ mode: 'place_settlement', validTargets: Engine.getValidSettlementVertices(state, state.currentPlayer) });
-  },
-
-  enterBuildCity: () => {
-    const { state } = get();
-    if (!state) return;
-    set({ mode: 'place_city', validTargets: Engine.getValidCityVertices(state, state.currentPlayer) });
-  },
-
-  cancelMode: () => set({ mode: 'none', validTargets: [] }),
-
-  buyDevCard: () => {
-    const { state } = get();
-    if (!state) return;
-    set({ state: Engine.buyDevCard(state, state.currentPlayer) });
-  },
-
-  playDevCard: (card, params) => {
-    const { state } = get();
-    if (!state) return;
-    if (card === 'knight') {
-      set({ state: Engine.playKnight(state, state.currentPlayer), mode: 'move_robber', validTargets: [] });
-    } else if (card === 'road_building') {
-      const ns = Engine.playRoadBuilding(state, state.currentPlayer);
-      set({ state: ns, mode: 'road_building', validTargets: Engine.getValidRoadEdges(ns, ns.currentPlayer) });
-    } else if (card === 'year_of_plenty' && params?.r1 && params?.r2) {
-      set({ state: Engine.playYearOfPlenty(state, state.currentPlayer, params.r1 as ResourceType, params.r2 as ResourceType) });
-    } else if (card === 'monopoly' && params?.resource) {
-      set({ state: Engine.playMonopoly(state, state.currentPlayer, params.resource as ResourceType) });
-    }
-  },
-
-  bankTrade: (give, recv) => {
-    const { state } = get();
-    if (!state) return;
-    set({ state: Engine.bankTrade(state, state.currentPlayer, give, recv) });
-  },
-
-  submitDiscard: (playerId, cards) => {
-    const { state } = get();
-    if (!state) return;
-    const ns = Engine.discardHalf(state, playerId, cards);
-    set({ state: ns, mode: ns.phase === 'robber_move' ? 'move_robber' : 'none', validTargets: [] });
-  },
-
-  selectStealTarget: (playerId) => {
-    const { state } = get();
-    if (!state) return;
-    set({ state: Engine.stealFromPlayer(state, playerId), mode: 'none', validTargets: [] });
-  },
-}));
+    selectStealTarget: (targetId) => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state) return;
+      if (networkMode === 'client') { session?.send('intent', { action: 'selectStealTarget', playerId: localPlayerId, targetId }); return; }
+      set({ state: Engine.stealFromPlayer(state, targetId), mode: 'none', validTargets: [] });
+      broadcast();
+    },
+  };
+});
