@@ -8,6 +8,12 @@ type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_s
 
 interface LobbyPlayer { name: string; color: string; clientId?: string }
 
+interface TradeOffer {
+  fromPlayer: number;
+  offer: Record<ResourceType, number>;
+  want: Record<ResourceType, number>;
+}
+
 interface GameStore {
   state: GameState | null;
   mode: Mode;
@@ -18,6 +24,7 @@ interface GameStore {
   roomCode: string | null;
   lobbyPlayers: LobbyPlayer[];
   clientId: string | null;
+  tradeOffer: TradeOffer | null;
 
   startGame: (names: string[]) => void;
   createRoom: (hostName: string) => Promise<void>;
@@ -38,6 +45,9 @@ interface GameStore {
   bankTrade: (give: ResourceType, get: ResourceType) => void;
   submitDiscard: (playerId: number, cards: Record<ResourceType, number>) => void;
   selectStealTarget: (playerId: number) => void;
+  proposeTrade: (offer: Record<ResourceType, number>, want: Record<ResourceType, number>) => void;
+  acceptTrade: (acceptingPlayerId: number) => void;
+  rejectTrade: () => void;
 }
 
 export const useGameStore = create<GameStore>()((set, get) => {
@@ -90,6 +100,27 @@ export const useGameStore = create<GameStore>()((set, get) => {
       case 'moveRobber': ns = Engine.moveRobber(state, intent.hexKey); break;
       case 'submitDiscard': ns = Engine.discardHalf(state, pid, intent.cards); break;
       case 'selectStealTarget': ns = Engine.stealFromPlayer(state, intent.targetId); break;
+      case 'proposeTrade': {
+        const offer: TradeOffer = { fromPlayer: pid, offer: intent.offer, want: intent.want };
+        set({ tradeOffer: offer });
+        get().session?.send('trade_offer', offer);
+        return;
+      }
+      case 'acceptTrade': {
+        const trade = get().tradeOffer;
+        if (!trade) return;
+        ns = Engine.playerTrade(state, trade.fromPlayer, intent.acceptingPlayerId, trade.offer, trade.want);
+        if (ns) {
+          set({ tradeOffer: null });
+          get().session?.send('trade_clear', {});
+        }
+        break;
+      }
+      case 'rejectTrade': {
+        set({ tradeOffer: null });
+        get().session?.send('trade_clear', {});
+        return;
+      }
     }
 
     if (ns) {
@@ -122,6 +153,10 @@ export const useGameStore = create<GameStore>()((set, get) => {
         const state = data as GameState;
         const dm = deriveMode(state, get().localPlayerId);
         set({ state, ...dm });
+      } else if (type === 'trade_offer') {
+        set({ tradeOffer: data as TradeOffer });
+      } else if (type === 'trade_clear') {
+        set({ tradeOffer: null });
       }
     }
   };
@@ -131,6 +166,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     state: null, mode: 'none' as Mode, validTargets: [] as string[],
     networkMode: 'local' as const, session: null, localPlayerId: 0,
     roomCode: null, lobbyPlayers: [] as LobbyPlayer[], clientId: null,
+    tradeOffer: null,
 
     startGame: (names) => {
       const state = Engine.createGame(names);
@@ -163,7 +199,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     leaveRoom: () => {
       get().session?.disconnect();
-      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null });
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null });
     },
 
     onVertexClick: (key) => {
@@ -248,7 +284,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const { state, networkMode, session, localPlayerId } = get();
       if (!state || state.phase !== 'main') return;
       if (networkMode === 'client') { session?.send('intent', { action: 'endTurn', playerId: localPlayerId }); return; }
-      set({ state: Engine.endTurn(state), mode: 'none', validTargets: [] });
+      set({ state: Engine.endTurn(state), mode: 'none', validTargets: [], tradeOffer: null });
       broadcast();
     },
 
@@ -331,6 +367,44 @@ export const useGameStore = create<GameStore>()((set, get) => {
       if (networkMode === 'client') { session?.send('intent', { action: 'selectStealTarget', playerId: localPlayerId, targetId }); return; }
       set({ state: Engine.stealFromPlayer(state, targetId), mode: 'none', validTargets: [] });
       broadcast();
+    },
+
+    proposeTrade: (offer, want) => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state) return;
+      const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+      if (networkMode === 'client') {
+        session?.send('intent', { action: 'proposeTrade', playerId: pid, offer, want });
+        return;
+      }
+      const tradeOffer: TradeOffer = { fromPlayer: pid, offer, want };
+      set({ tradeOffer });
+      session?.send('trade_offer', tradeOffer);
+    },
+
+    acceptTrade: (acceptingPlayerId) => {
+      const { state, tradeOffer, networkMode, session, localPlayerId } = get();
+      if (!state || !tradeOffer) return;
+      if (networkMode === 'client') {
+        session?.send('intent', { action: 'acceptTrade', playerId: localPlayerId, acceptingPlayerId });
+        return;
+      }
+      const ns = Engine.playerTrade(state, tradeOffer.fromPlayer, acceptingPlayerId, tradeOffer.offer, tradeOffer.want);
+      if (ns) {
+        set({ state: ns, tradeOffer: null });
+        session?.send('trade_clear', {});
+        broadcast();
+      }
+    },
+
+    rejectTrade: () => {
+      const { networkMode, session, localPlayerId } = get();
+      if (networkMode === 'client') {
+        session?.send('intent', { action: 'rejectTrade', playerId: localPlayerId });
+        return;
+      }
+      set({ tradeOffer: null });
+      session?.send('trade_clear', {});
     },
   };
 });

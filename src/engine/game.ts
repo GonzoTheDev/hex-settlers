@@ -353,6 +353,23 @@ export function bankTrade(state: GameState, playerId: number, give: ResourceType
   return s;
 }
 
+export function playerTrade(state: GameState, fromId: number, toId: number, offer: Record<ResourceType, number>, want: Record<ResourceType, number>): GameState | null {
+  // Validate both sides can afford
+  for (const r of ALL_RESOURCES) {
+    if (state.players[fromId].resources[r] < (offer[r] || 0)) return null;
+    if (state.players[toId].resources[r] < (want[r] || 0)) return null;
+  }
+  const s = deepClone(state);
+  for (const r of ALL_RESOURCES) {
+    s.players[fromId].resources[r] -= (offer[r] || 0);
+    s.players[fromId].resources[r] += (want[r] || 0);
+    s.players[toId].resources[r] += (offer[r] || 0);
+    s.players[toId].resources[r] -= (want[r] || 0);
+  }
+  s.log = [...s.log, `${s.players[fromId].name} traded with ${s.players[toId].name}`];
+  return s;
+}
+
 export function endTurn(state: GameState): GameState {
   const s = deepClone(state);
   s.currentPlayer = (s.currentPlayer + 1) % s.players.length;
