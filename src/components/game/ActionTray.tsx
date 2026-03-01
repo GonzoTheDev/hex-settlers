@@ -7,6 +7,7 @@ import { PlayerTradeDialog } from './PlayerTradeDialog';
 import { DevCardDialog } from './DevCardDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { TradeOfferBanner } from './TradeOfferBanner';
+import { TurnTimer } from './TurnTimer';
 
 export function ActionTray() {
   const state = useGameStore(s => s.state);
@@ -42,6 +43,8 @@ export function ActionTray() {
           {state.phase === 'finished' && `🎉 ${state.players[state.winner!]?.name} wins!`}
         </div>
       </div>
+
+      <TurnTimer />
 
       {state.dice && (
         <div className="flex justify-center gap-2">

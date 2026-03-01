@@ -25,12 +25,15 @@ interface GameStore {
   lobbyPlayers: LobbyPlayer[];
   clientId: string | null;
   tradeOffer: TradeOffer | null;
+  turnTimerSeconds: number | null;
 
-  startGame: (names: string[]) => void;
+  startGame: (names: string[], colors?: string[], timerSeconds?: number | null) => void;
   createRoom: (hostName: string) => Promise<void>;
   joinRoom: (code: string, playerName: string) => Promise<void>;
   startNetworkGame: () => void;
   leaveRoom: () => void;
+  setLobbyTimerSeconds: (seconds: number | null) => void;
+  setLobbyPlayerColor: (playerIndex: number, color: string) => void;
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
   onHexClick: (key: string) => void;
@@ -142,6 +145,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
         const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[store.lobbyPlayers.length], clientId: data.clientId }];
         set({ lobbyPlayers: players });
         store.session?.send('lobby_update', players);
+        store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
+      } else if (type === 'lobby_color_change') {
+        const { playerIndex, color } = data;
+        const updated = store.lobbyPlayers.map((p, i) => i === playerIndex ? { ...p, color } : p);
+        set({ lobbyPlayers: updated });
+        store.session?.send('lobby_update', updated);
       } else if (type === 'intent') {
         handleIntent(data);
       }
@@ -152,6 +161,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
         const players = data as LobbyPlayer[];
         const myIdx = players.findIndex((p: LobbyPlayer) => p.clientId === store.clientId);
         set({ lobbyPlayers: players, localPlayerId: myIdx >= 0 ? myIdx : store.localPlayerId });
+      } else if (type === 'lobby_timer') {
+        set({ turnTimerSeconds: data.seconds });
       } else if (type === 'state_update') {
         const state = data as GameState;
         const dm = deriveMode(state, get().localPlayerId);
@@ -169,10 +180,19 @@ export const useGameStore = create<GameStore>()((set, get) => {
     state: null, mode: 'none' as Mode, validTargets: [] as string[],
     networkMode: 'local' as const, session: null, localPlayerId: 0,
     roomCode: null, lobbyPlayers: [] as LobbyPlayer[], clientId: null,
-    tradeOffer: null,
+    tradeOffer: null, turnTimerSeconds: null as number | null,
 
-    startGame: (names) => {
-      const state = Engine.createGame(names);
+    setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
+
+    setLobbyPlayerColor: (playerIndex, color) => {
+      const { lobbyPlayers, networkMode, session } = get();
+      const updated = lobbyPlayers.map((p, i) => i === playerIndex ? { ...p, color } : p);
+      set({ lobbyPlayers: updated });
+      if (networkMode === 'host') session?.send('lobby_update', updated);
+    },
+
+    startGame: (names, colors, timerSeconds) => {
+      const state = Engine.createGame(names, colors, timerSeconds);
       set({ state, mode: 'setup_settlement', validTargets: Engine.getValidSetupVertices(state), networkMode: 'local', localPlayerId: 0 });
     },
 
@@ -192,9 +212,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     startNetworkGame: () => {
-      const { lobbyPlayers, session, networkMode } = get();
+      const { lobbyPlayers, session, networkMode, turnTimerSeconds } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
-      const state = Engine.createGame(lobbyPlayers.map(p => p.name));
+      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);

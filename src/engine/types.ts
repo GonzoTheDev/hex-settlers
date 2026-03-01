@@ -81,6 +81,8 @@ export interface GameState {
   stealTargets: number[];
   roadBuildingLeft: number;
   hexSize: number;
+  turnTimerSeconds: number | null;
+  turnStartedAt: number | null;
 }
 
 export function emptyResources(): Record<ResourceType, number> {
