@@ -123,7 +123,7 @@ export function HexBoard() {
           <line key={`r-${e.key}`}
             x1={state.vertices[e.v1].x} y1={state.vertices[e.v1].y}
             x2={state.vertices[e.v2].x} y2={state.vertices[e.v2].y}
-            stroke={PLAYER_COLORS[e.road!.player]} strokeWidth={5} strokeLinecap="round" />
+            stroke={state.players[e.road!.player].color} strokeWidth={5} strokeLinecap="round" />
         ))}
 
         {/* Valid edge targets */}
@@ -145,7 +145,7 @@ export function HexBoard() {
           const s = isCity ? 10 : 7;
           return (
             <rect key={`b-${v.key}`} x={v.x - s} y={v.y - s} width={s * 2} height={s * 2}
-              fill={PLAYER_COLORS[v.building!.player]} stroke="#1a1a1a"
+              fill={state.players[v.building!.player].color} stroke="#1a1a1a"
               strokeWidth={isCity ? 2 : 1.5} rx={isCity ? 3 : 2} />
           );
         })}
