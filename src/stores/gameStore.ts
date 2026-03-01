@@ -48,6 +48,7 @@ interface GameStore {
   proposeTrade: (offer: Record<ResourceType, number>, want: Record<ResourceType, number>) => void;
   acceptTrade: (acceptingPlayerId: number) => void;
   rejectTrade: () => void;
+  resign: () => void;
 }
 
 export const useGameStore = create<GameStore>()((set, get) => {
@@ -99,6 +100,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
       case 'endTurn': if (state.currentPlayer === pid) ns = Engine.endTurn(state); break;
       case 'moveRobber': ns = Engine.moveRobber(state, intent.hexKey); break;
       case 'submitDiscard': ns = Engine.discardHalf(state, pid, intent.cards); break;
+      case 'selectStealTarget': ns = Engine.stealFromPlayer(state, intent.targetId); break;
+      case 'resign': ns = Engine.resignPlayer(state, pid); break;
       case 'selectStealTarget': ns = Engine.stealFromPlayer(state, intent.targetId); break;
       case 'proposeTrade': {
         const offer: TradeOffer = { fromPlayer: pid, offer: intent.offer, want: intent.want };
@@ -405,6 +408,17 @@ export const useGameStore = create<GameStore>()((set, get) => {
       }
       set({ tradeOffer: null });
       session?.send('trade_clear', {});
+    },
+
+    resign: () => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state) return;
+      const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+      if (networkMode === 'client') { session?.send('intent', { action: 'resign', playerId: localPlayerId }); return; }
+      const ns = Engine.resignPlayer(state, pid);
+      const dm = deriveMode(ns, get().localPlayerId);
+      set({ state: ns, ...dm });
+      session?.send('state_update', ns);
     },
   };
 });

@@ -58,6 +58,7 @@ export interface PlayerState {
   roadsLeft: number;
   devCardBoughtThisTurn: boolean;
   devCardPlayedThisTurn: boolean;
+  resigned: boolean;
 }
 
 export interface GameState {

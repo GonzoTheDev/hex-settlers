@@ -34,7 +34,7 @@ export function createGame(playerNames: string[]): GameState {
     resources: emptyResources(), devCards: [],
     knightsPlayed: 0, hasLongestRoad: false, hasLargestArmy: false, longestRoadLength: 0,
     ports: [], settlementsLeft: 5, citiesLeft: 4, roadsLeft: 15,
-    devCardBoughtThisTurn: false, devCardPlayedThisTurn: false,
+    devCardBoughtThisTurn: false, devCardPlayedThisTurn: false, resigned: false,
   }));
 
   return {
@@ -447,6 +447,14 @@ export function getVictoryPoints(state: GameState, playerId: number): number {
 }
 
 function checkWinner(state: GameState) {
+  const activePlayers = state.players.filter(p => !p.resigned);
+  // If only one player remains, they win
+  if (activePlayers.length === 1) {
+    state.winner = activePlayers[0].id;
+    state.phase = 'finished';
+    state.log = [...state.log, `🎉 ${activePlayers[0].name} wins! (last player standing)`];
+    return;
+  }
   for (const p of state.players) {
     if (getVictoryPoints(state, p.id) >= 10 && p.id === state.currentPlayer) {
       state.winner = p.id;
@@ -454,4 +462,26 @@ function checkWinner(state: GameState) {
       state.log = [...state.log, `🎉 ${p.name} wins!`];
     }
   }
+}
+
+export function resignPlayer(state: GameState, playerId: number): GameState {
+  const s = deepClone(state);
+  if ((s.phase as string) === 'finished' || s.players[playerId].resigned) return s;
+  
+  s.players[playerId].resigned = true;
+  s.log = [...s.log, `🏳️ ${s.players[playerId].name} has resigned.`];
+  
+  // If it was their turn, advance to next active player
+  if (s.currentPlayer === playerId) {
+    s.dice = null;
+    let next = (s.currentPlayer + 1) % s.players.length;
+    while (s.players[next].resigned && next !== playerId) {
+      next = (next + 1) % s.players.length;
+    }
+    s.currentPlayer = next;
+    s.phase = 'roll';
+  }
+  
+  checkWinner(s);
+  return s;
 }
