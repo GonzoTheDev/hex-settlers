@@ -41,7 +41,7 @@ export function BuildCostsCard() {
 
       {open && (
         <div
-          className="mt-2 rounded-xl bg-card/95 backdrop-blur-md shadow-xl w-56 overflow-hidden"
+          className="mt-2 rounded-xl bg-card/95 backdrop-blur-md shadow-xl w-64 overflow-hidden"
           style={{ borderWidth: 2, borderStyle: 'solid', borderColor: playerColor, boxShadow: `0 4px 20px -4px ${playerColor}44` }}
         >
           {/* Header */}
