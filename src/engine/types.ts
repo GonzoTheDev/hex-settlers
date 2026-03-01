@@ -1,0 +1,101 @@
+export type TerrainType = 'forest' | 'fields' | 'pasture' | 'hills' | 'mountains' | 'desert';
+export type ResourceType = 'wood' | 'wheat' | 'sheep' | 'brick' | 'ore';
+export type DevCardType = 'knight' | 'road_building' | 'year_of_plenty' | 'monopoly' | 'victory_point';
+export type GamePhase = 'setup_settlement' | 'setup_road' | 'roll' | 'robber_discard' | 'robber_move' | 'robber_steal' | 'main' | 'finished';
+
+export const ALL_RESOURCES: ResourceType[] = ['wood', 'wheat', 'sheep', 'brick', 'ore'];
+
+export const TERRAIN_RESOURCE: Record<TerrainType, ResourceType | null> = {
+  forest: 'wood', fields: 'wheat', pasture: 'sheep', hills: 'brick', mountains: 'ore', desert: null,
+};
+
+export const BUILD_COSTS: Record<string, Partial<Record<ResourceType, number>>> = {
+  road: { wood: 1, brick: 1 },
+  settlement: { wood: 1, brick: 1, wheat: 1, sheep: 1 },
+  city: { wheat: 2, ore: 3 },
+  dev_card: { wheat: 1, sheep: 1, ore: 1 },
+};
+
+export const PLAYER_COLORS = ['#dc2626', '#2563eb', '#16a34a', '#ea580c'];
+
+export interface HexTile {
+  q: number; r: number;
+  terrain: TerrainType;
+  number: number | null;
+  hasRobber: boolean;
+}
+
+export interface VertexData {
+  key: string;
+  x: number; y: number;
+  building: { player: number; type: 'settlement' | 'city' } | null;
+  port: { type: 'generic' | ResourceType; ratio: number } | null;
+  adjacentHexKeys: string[];
+  adjacentVertexKeys: string[];
+  adjacentEdgeKeys: string[];
+}
+
+export interface EdgeData {
+  key: string;
+  v1: string; v2: string;
+  road: { player: number } | null;
+  isCoast: boolean;
+}
+
+export interface PlayerState {
+  id: number;
+  name: string;
+  color: string;
+  resources: Record<ResourceType, number>;
+  devCards: DevCardType[];
+  knightsPlayed: number;
+  hasLongestRoad: boolean;
+  hasLargestArmy: boolean;
+  longestRoadLength: number;
+  ports: string[];
+  settlementsLeft: number;
+  citiesLeft: number;
+  roadsLeft: number;
+  devCardBoughtThisTurn: boolean;
+  devCardPlayedThisTurn: boolean;
+}
+
+export interface GameState {
+  hexes: HexTile[];
+  vertices: Record<string, VertexData>;
+  edges: Record<string, EdgeData>;
+  players: PlayerState[];
+  currentPlayer: number;
+  phase: GamePhase;
+  setupRound: number;
+  setupIndex: number;
+  setupPlacedVertex: string | null;
+  dice: [number, number] | null;
+  devCardDeck: DevCardType[];
+  robberHex: string;
+  turnNumber: number;
+  winner: number | null;
+  log: string[];
+  pendingDiscards: number[];
+  stealTargets: number[];
+  roadBuildingLeft: number;
+  hexSize: number;
+}
+
+export function emptyResources(): Record<ResourceType, number> {
+  return { wood: 0, wheat: 0, sheep: 0, brick: 0, ore: 0 };
+}
+
+export function totalResources(r: Record<ResourceType, number>): number {
+  return Object.values(r).reduce((s, v) => s + v, 0);
+}
+
+export function canAfford(resources: Record<ResourceType, number>, cost: Partial<Record<ResourceType, number>>): boolean {
+  return ALL_RESOURCES.every(r => (resources[r] || 0) >= (cost[r] || 0));
+}
+
+export function subtractResources(resources: Record<ResourceType, number>, cost: Partial<Record<ResourceType, number>>): Record<ResourceType, number> {
+  const result = { ...resources };
+  for (const r of ALL_RESOURCES) result[r] -= (cost[r] || 0);
+  return result;
+}

@@ -1,0 +1,440 @@
+import { GameState, PlayerState, ResourceType, DevCardType, ALL_RESOURCES, TERRAIN_RESOURCE, BUILD_COSTS, PLAYER_COLORS, emptyResources, totalResources, canAfford, subtractResources } from './types';
+import type { VertexData } from './types';
+import { generateHexes, buildTopology, hKey } from './board';
+
+const DEV_CARD_DECK: DevCardType[] = [
+  ...Array(14).fill('knight' as DevCardType),
+  ...Array(5).fill('victory_point' as DevCardType),
+  ...Array(2).fill('road_building' as DevCardType),
+  ...Array(2).fill('year_of_plenty' as DevCardType),
+  ...Array(2).fill('monopoly' as DevCardType),
+];
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function deepClone<T>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+export function createGame(playerNames: string[]): GameState {
+  const size = 50;
+  const hexes = generateHexes();
+  const { vertices, edges } = buildTopology(hexes, size);
+  const desertHex = hexes.find(h => h.terrain === 'desert')!;
+
+  const players: PlayerState[] = playerNames.map((name, i) => ({
+    id: i, name, color: PLAYER_COLORS[i],
+    resources: emptyResources(), devCards: [],
+    knightsPlayed: 0, hasLongestRoad: false, hasLargestArmy: false, longestRoadLength: 0,
+    ports: [], settlementsLeft: 5, citiesLeft: 4, roadsLeft: 15,
+    devCardBoughtThisTurn: false, devCardPlayedThisTurn: false,
+  }));
+
+  return {
+    hexes, vertices, edges, players,
+    currentPlayer: 0, phase: 'setup_settlement',
+    setupRound: 1, setupIndex: 0, setupPlacedVertex: null,
+    dice: null, devCardDeck: shuffleArray(DEV_CARD_DECK),
+    robberHex: hKey(desertHex.q, desertHex.r),
+    turnNumber: 0, winner: null,
+    log: ['Game started!'], pendingDiscards: [], stealTargets: [],
+    roadBuildingLeft: 0, hexSize: size,
+  };
+}
+
+export function getSetupPlayer(state: GameState): number {
+  const n = state.players.length;
+  return state.setupRound === 1 ? state.setupIndex : n - 1 - state.setupIndex;
+}
+
+export function getValidSetupVertices(state: GameState): string[] {
+  return Object.values(state.vertices)
+    .filter(v => !v.building && v.adjacentVertexKeys.every(ak => !state.vertices[ak]?.building))
+    .map(v => v.key);
+}
+
+export function getValidSetupEdges(state: GameState, vertexKey: string): string[] {
+  const vertex = state.vertices[vertexKey];
+  if (!vertex) return [];
+  return vertex.adjacentEdgeKeys.filter(ek => state.edges[ek] && !state.edges[ek].road);
+}
+
+export function placeSetupSettlement(state: GameState, vk: string): GameState {
+  const player = getSetupPlayer(state);
+  const s = deepClone(state);
+  s.vertices[vk] = { ...s.vertices[vk], building: { player, type: 'settlement' } };
+  s.players[player].settlementsLeft--;
+  s.setupPlacedVertex = vk;
+  s.phase = 'setup_road';
+  s.log = [...s.log, `${s.players[player].name} placed a settlement`];
+
+  const port = s.vertices[vk].port;
+  if (port && !s.players[player].ports.includes(port.type)) {
+    s.players[player].ports = [...s.players[player].ports, port.type];
+  }
+
+  if (s.setupRound === 2) {
+    for (const hk of s.vertices[vk].adjacentHexKeys) {
+      const hex = s.hexes.find(h => `${h.q},${h.r}` === hk);
+      if (hex) {
+        const res = TERRAIN_RESOURCE[hex.terrain];
+        if (res) s.players[player].resources[res]++;
+      }
+    }
+  }
+  return s;
+}
+
+export function placeSetupRoad(state: GameState, ek: string): GameState {
+  const player = getSetupPlayer(state);
+  const s = deepClone(state);
+  s.edges[ek] = { ...s.edges[ek], road: { player } };
+  s.players[player].roadsLeft--;
+  s.setupPlacedVertex = null;
+  s.log = [...s.log, `${s.players[player].name} placed a road`];
+
+  const n = s.players.length;
+  s.setupIndex++;
+
+  if (s.setupRound === 1 && s.setupIndex >= n) {
+    s.setupRound = 2;
+    s.setupIndex = 0;
+    s.currentPlayer = n - 1;
+    s.phase = 'setup_settlement';
+  } else if (s.setupRound === 2 && s.setupIndex >= n) {
+    s.phase = 'roll';
+    s.currentPlayer = 0;
+    s.turnNumber = 1;
+    s.log = [...s.log, 'Setup complete! Game begins.'];
+  } else {
+    s.currentPlayer = s.setupRound === 1 ? s.setupIndex : n - 1 - s.setupIndex;
+    s.phase = 'setup_settlement';
+  }
+
+  updateLongestRoad(s);
+  return s;
+}
+
+export function rollDice(state: GameState): GameState {
+  const d1 = Math.floor(Math.random() * 6) + 1;
+  const d2 = Math.floor(Math.random() * 6) + 1;
+  const roll = d1 + d2;
+  const s = deepClone(state);
+  s.dice = [d1, d2];
+  s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled ${roll} (${d1}+${d2})`];
+
+  if (roll === 7) {
+    const discardPlayers = s.players.filter(p => totalResources(p.resources) > 7).map(p => p.id);
+    if (discardPlayers.length > 0) {
+      s.pendingDiscards = discardPlayers;
+      s.phase = 'robber_discard';
+    } else {
+      s.phase = 'robber_move';
+    }
+  } else {
+    distributeResources(s, roll);
+    s.phase = 'main';
+  }
+  return s;
+}
+
+function distributeResources(state: GameState, roll: number) {
+  for (const hex of state.hexes) {
+    if (hex.number !== roll) continue;
+    const hk = `${hex.q},${hex.r}`;
+    if (hk === state.robberHex) continue;
+    const res = TERRAIN_RESOURCE[hex.terrain];
+    if (!res) continue;
+    for (const v of Object.values(state.vertices)) {
+      if (!v.building || !v.adjacentHexKeys.includes(hk)) continue;
+      state.players[v.building.player].resources[res] += v.building.type === 'city' ? 2 : 1;
+    }
+  }
+}
+
+export function discardHalf(state: GameState, playerId: number, cards: Record<ResourceType, number>): GameState {
+  const s = deepClone(state);
+  const total = totalResources(s.players[playerId].resources);
+  const needed = Math.floor(total / 2);
+  const selected = Object.values(cards).reduce((a, b) => a + b, 0);
+  if (selected !== needed) return state;
+
+  s.players[playerId].resources = subtractResources(s.players[playerId].resources, cards);
+  s.pendingDiscards = s.pendingDiscards.filter(id => id !== playerId);
+  s.log = [...s.log, `${s.players[playerId].name} discarded ${needed} cards`];
+  if (s.pendingDiscards.length === 0) s.phase = 'robber_move';
+  return s;
+}
+
+export function moveRobber(state: GameState, hexKey: string): GameState {
+  if (hexKey === state.robberHex) return state;
+  const s = deepClone(state);
+  const oldHex = s.hexes.find(h => `${h.q},${h.r}` === s.robberHex);
+  if (oldHex) oldHex.hasRobber = false;
+  const newHex = s.hexes.find(h => `${h.q},${h.r}` === hexKey);
+  if (!newHex) return state;
+  newHex.hasRobber = true;
+  s.robberHex = hexKey;
+  s.log = [...s.log, `${s.players[s.currentPlayer].name} moved the bandit`];
+
+  const targets = new Set<number>();
+  for (const v of Object.values(s.vertices)) {
+    if (v.building && v.adjacentHexKeys.includes(hexKey) && v.building.player !== s.currentPlayer && totalResources(s.players[v.building.player].resources) > 0)
+      targets.add(v.building.player);
+  }
+
+  if (targets.size === 0) { s.phase = 'main'; }
+  else if (targets.size === 1) { stealFrom(s, [...targets][0]); s.phase = 'main'; }
+  else { s.stealTargets = [...targets]; s.phase = 'robber_steal'; }
+  return s;
+}
+
+export function stealFromPlayer(state: GameState, targetId: number): GameState {
+  const s = deepClone(state);
+  stealFrom(s, targetId);
+  s.stealTargets = [];
+  s.phase = 'main';
+  return s;
+}
+
+function stealFrom(state: GameState, targetId: number) {
+  const target = state.players[targetId];
+  const available = ALL_RESOURCES.filter(r => target.resources[r] > 0);
+  if (available.length === 0) return;
+  const stolen = available[Math.floor(Math.random() * available.length)];
+  target.resources[stolen]--;
+  state.players[state.currentPlayer].resources[stolen]++;
+  state.log = [...state.log, `${state.players[state.currentPlayer].name} stole from ${target.name}`];
+}
+
+function canConnectVia(vertex: VertexData, state: GameState, playerId: number, edgeKey: string): boolean {
+  if (vertex.building?.player === playerId) return true;
+  if (vertex.building && vertex.building.player !== playerId) return false;
+  return vertex.adjacentEdgeKeys.some(ek => ek !== edgeKey && state.edges[ek]?.road?.player === playerId);
+}
+
+export function getValidRoadEdges(state: GameState, playerId: number): string[] {
+  return Object.values(state.edges)
+    .filter(e => !e.road && (canConnectVia(state.vertices[e.v1], state, playerId, e.key) || canConnectVia(state.vertices[e.v2], state, playerId, e.key)))
+    .map(e => e.key);
+}
+
+export function getValidSettlementVertices(state: GameState, playerId: number): string[] {
+  return Object.values(state.vertices)
+    .filter(v => !v.building && v.adjacentVertexKeys.every(ak => !state.vertices[ak]?.building) && v.adjacentEdgeKeys.some(ek => state.edges[ek]?.road?.player === playerId))
+    .map(v => v.key);
+}
+
+export function getValidCityVertices(state: GameState, playerId: number): string[] {
+  return Object.values(state.vertices)
+    .filter(v => v.building?.player === playerId && v.building?.type === 'settlement')
+    .map(v => v.key);
+}
+
+export function buildRoad(state: GameState, playerId: number, ek: string, free = false): GameState {
+  const s = deepClone(state);
+  if (!free) s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.road);
+  s.edges[ek] = { ...s.edges[ek], road: { player: playerId } };
+  s.players[playerId].roadsLeft--;
+  s.log = [...s.log, `${s.players[playerId].name} built a road`];
+  if (s.roadBuildingLeft > 0) s.roadBuildingLeft--;
+  updateLongestRoad(s);
+  checkWinner(s);
+  return s;
+}
+
+export function buildSettlement(state: GameState, playerId: number, vk: string): GameState {
+  const s = deepClone(state);
+  s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.settlement);
+  s.vertices[vk] = { ...s.vertices[vk], building: { player: playerId, type: 'settlement' } };
+  s.players[playerId].settlementsLeft--;
+  const port = s.vertices[vk].port;
+  if (port && !s.players[playerId].ports.includes(port.type)) s.players[playerId].ports.push(port.type);
+  s.log = [...s.log, `${s.players[playerId].name} built a settlement`];
+  updateLongestRoad(s);
+  checkWinner(s);
+  return s;
+}
+
+export function buildCity(state: GameState, playerId: number, vk: string): GameState {
+  const s = deepClone(state);
+  s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.city);
+  s.vertices[vk] = { ...s.vertices[vk], building: { player: playerId, type: 'city' } };
+  s.players[playerId].settlementsLeft++;
+  s.players[playerId].citiesLeft--;
+  s.log = [...s.log, `${s.players[playerId].name} upgraded to a city`];
+  checkWinner(s);
+  return s;
+}
+
+export function buyDevCard(state: GameState, playerId: number): GameState {
+  if (state.devCardDeck.length === 0) return state;
+  const s = deepClone(state);
+  s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.dev_card);
+  const card = s.devCardDeck.pop()!;
+  s.players[playerId].devCards.push(card);
+  s.players[playerId].devCardBoughtThisTurn = true;
+  s.log = [...s.log, `${s.players[playerId].name} bought a development card`];
+  checkWinner(s);
+  return s;
+}
+
+export function playKnight(state: GameState, playerId: number): GameState {
+  const s = deepClone(state);
+  const idx = s.players[playerId].devCards.indexOf('knight');
+  if (idx === -1) return state;
+  s.players[playerId].devCards.splice(idx, 1);
+  s.players[playerId].knightsPlayed++;
+  s.players[playerId].devCardPlayedThisTurn = true;
+  s.phase = 'robber_move';
+  s.log = [...s.log, `${s.players[playerId].name} played a Knight`];
+  updateLargestArmy(s);
+  return s;
+}
+
+export function playRoadBuilding(state: GameState, playerId: number): GameState {
+  const s = deepClone(state);
+  const idx = s.players[playerId].devCards.indexOf('road_building');
+  if (idx === -1) return state;
+  s.players[playerId].devCards.splice(idx, 1);
+  s.players[playerId].devCardPlayedThisTurn = true;
+  s.roadBuildingLeft = 2;
+  s.log = [...s.log, `${s.players[playerId].name} played Road Building`];
+  return s;
+}
+
+export function playYearOfPlenty(state: GameState, playerId: number, r1: ResourceType, r2: ResourceType): GameState {
+  const s = deepClone(state);
+  const idx = s.players[playerId].devCards.indexOf('year_of_plenty');
+  if (idx === -1) return state;
+  s.players[playerId].devCards.splice(idx, 1);
+  s.players[playerId].devCardPlayedThisTurn = true;
+  s.players[playerId].resources[r1]++;
+  s.players[playerId].resources[r2]++;
+  s.log = [...s.log, `${s.players[playerId].name} played Year of Plenty`];
+  return s;
+}
+
+export function playMonopoly(state: GameState, playerId: number, resource: ResourceType): GameState {
+  const s = deepClone(state);
+  const idx = s.players[playerId].devCards.indexOf('monopoly');
+  if (idx === -1) return state;
+  s.players[playerId].devCards.splice(idx, 1);
+  s.players[playerId].devCardPlayedThisTurn = true;
+  let total = 0;
+  for (const p of s.players) {
+    if (p.id === playerId) continue;
+    total += p.resources[resource];
+    p.resources[resource] = 0;
+  }
+  s.players[playerId].resources[resource] += total;
+  s.log = [...s.log, `${s.players[playerId].name} played Monopoly on ${resource} (took ${total})`];
+  return s;
+}
+
+export function bankTrade(state: GameState, playerId: number, give: ResourceType, get: ResourceType): GameState {
+  const player = state.players[playerId];
+  let ratio = 4;
+  if (player.ports.includes(give)) ratio = 2;
+  else if (player.ports.includes('generic')) ratio = 3;
+  if (player.resources[give] < ratio) return state;
+
+  const s = deepClone(state);
+  s.players[playerId].resources[give] -= ratio;
+  s.players[playerId].resources[get]++;
+  s.log = [...s.log, `${s.players[playerId].name} traded ${ratio} ${give} for 1 ${get}`];
+  return s;
+}
+
+export function endTurn(state: GameState): GameState {
+  const s = deepClone(state);
+  s.currentPlayer = (s.currentPlayer + 1) % s.players.length;
+  s.phase = 'roll';
+  s.dice = null;
+  s.turnNumber++;
+  s.players.forEach(p => { p.devCardBoughtThisTurn = false; p.devCardPlayedThisTurn = false; });
+  s.roadBuildingLeft = 0;
+  s.log = [...s.log, `${s.players[s.currentPlayer].name}'s turn`];
+  return s;
+}
+
+function calculateLongestRoad(state: GameState, playerId: number): number {
+  const playerEdges = Object.values(state.edges).filter(e => e.road?.player === playerId);
+  if (playerEdges.length === 0) return 0;
+
+  const adj: Record<string, string[]> = {};
+  for (const edge of playerEdges) {
+    if (!adj[edge.v1]) adj[edge.v1] = [];
+    if (!adj[edge.v2]) adj[edge.v2] = [];
+    adj[edge.v1].push(edge.v2);
+    adj[edge.v2].push(edge.v1);
+  }
+
+  let maxLen = 0;
+  function dfs(vertex: string, visited: Set<string>): number {
+    let max = 0;
+    for (const next of (adj[vertex] || [])) {
+      const ek = vertex < next ? `${vertex}|${next}` : `${next}|${vertex}`;
+      if (visited.has(ek)) continue;
+      const building = state.vertices[next]?.building;
+      if (building && building.player !== playerId) continue;
+      visited.add(ek);
+      max = Math.max(max, 1 + dfs(next, visited));
+      visited.delete(ek);
+    }
+    return max;
+  }
+
+  for (const v of Object.keys(adj)) {
+    const building = state.vertices[v]?.building;
+    if (building && building.player !== playerId) continue;
+    maxLen = Math.max(maxLen, dfs(v, new Set()));
+  }
+  return maxLen;
+}
+
+function updateLongestRoad(state: GameState) {
+  let best = -1, bestLen = 4;
+  for (const p of state.players) {
+    p.longestRoadLength = calculateLongestRoad(state, p.id);
+    if (p.longestRoadLength > bestLen) { bestLen = p.longestRoadLength; best = p.id; }
+  }
+  for (const p of state.players) p.hasLongestRoad = p.id === best;
+}
+
+function updateLargestArmy(state: GameState) {
+  let best = -1, bestCount = 2;
+  for (const p of state.players) {
+    if (p.knightsPlayed > bestCount) { bestCount = p.knightsPlayed; best = p.id; }
+  }
+  for (const p of state.players) p.hasLargestArmy = p.id === best;
+}
+
+export function getVictoryPoints(state: GameState, playerId: number): number {
+  const p = state.players[playerId];
+  let vp = 0;
+  for (const v of Object.values(state.vertices)) {
+    if (v.building?.player === playerId) vp += v.building.type === 'city' ? 2 : 1;
+  }
+  vp += p.devCards.filter(c => c === 'victory_point').length;
+  if (p.hasLongestRoad) vp += 2;
+  if (p.hasLargestArmy) vp += 2;
+  return vp;
+}
+
+function checkWinner(state: GameState) {
+  for (const p of state.players) {
+    if (getVictoryPoints(state, p.id) >= 10 && p.id === state.currentPlayer) {
+      state.winner = p.id;
+      state.phase = 'finished';
+      state.log = [...state.log, `🎉 ${p.name} wins!`];
+    }
+  }
+}
