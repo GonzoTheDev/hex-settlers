@@ -25,7 +25,7 @@ interface GameStore {
   selectStealTarget: (playerId: number) => void;
 }
 
-export const useGameStore = create<GameStore>((set, get) => ({
+export const useGameStore = create<GameStore>()((set, get) => ({
   state: null, mode: 'none', validTargets: [],
 
   startGame: (names) => {
