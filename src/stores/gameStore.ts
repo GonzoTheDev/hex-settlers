@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { GameState, ResourceType, DevCardType } from '../engine/types';
+import type { GameState, ResourceType, DevCardType, MapSize } from '../engine/types';
 import { PLAYER_COLORS } from '../engine/types';
 import * as Engine from '../engine/game';
 import { GameSession, generateCode } from '../network/session';
@@ -26,14 +26,16 @@ interface GameStore {
   clientId: string | null;
   tradeOffer: TradeOffer | null;
   turnTimerSeconds: number | null;
+  mapSize: MapSize;
 
-  startGame: (names: string[], colors?: string[], timerSeconds?: number | null) => void;
+  startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
   joinRoom: (code: string, playerName: string) => Promise<void>;
   startNetworkGame: () => void;
   leaveRoom: () => void;
   setLobbyTimerSeconds: (seconds: number | null) => void;
   setLobbyPlayerColor: (playerIndex: number, color: string) => void;
+  setMapSize: (size: MapSize) => void;
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
   onHexClick: (key: string) => void;
@@ -52,6 +54,7 @@ interface GameStore {
   acceptTrade: (acceptingPlayerId: number) => void;
   rejectTrade: () => void;
   resign: () => void;
+  voteMap: (vote: 'keep' | 'reroll') => void;
 }
 
 export const useGameStore = create<GameStore>()((set, get) => {
@@ -63,6 +66,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
   };
 
   const deriveMode = (state: GameState, pid: number): { mode: Mode; validTargets: string[] } => {
+    if (state.phase === 'map_vote') return { mode: 'none', validTargets: [] };
     if (state.currentPlayer !== pid && state.phase !== 'robber_discard') {
       return { mode: 'none', validTargets: [] };
     }
@@ -89,6 +93,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     let ns: GameState | null = null;
 
     switch (intent.action) {
+      case 'voteMap':
+        ns = Engine.voteMap(state, pid, intent.vote);
+        break;
       case 'rollDice':
         if (state.currentPlayer === pid && state.phase === 'roll') ns = Engine.rollDice(state);
         break;
@@ -108,7 +115,6 @@ export const useGameStore = create<GameStore>()((set, get) => {
       case 'submitDiscard': ns = Engine.discardHalf(state, pid, intent.cards); break;
       case 'selectStealTarget': ns = Engine.stealFromPlayer(state, intent.targetId); break;
       case 'resign': ns = Engine.resignPlayer(state, pid); break;
-      case 'selectStealTarget': ns = Engine.stealFromPlayer(state, intent.targetId); break;
       case 'proposeTrade': {
         const offer: TradeOffer = { fromPlayer: pid, offer: intent.offer, want: intent.want };
         set({ tradeOffer: offer });
@@ -147,33 +153,31 @@ export const useGameStore = create<GameStore>()((set, get) => {
         const existingIndex = store.lobbyPlayers.findIndex(p => p.name === data.name);
         
         if (store.state) {
-          // Game already started — reconnect by name
           const playerIndex = store.state.players.findIndex(p => p.name === data.name);
-          if (playerIndex === -1) return; // unknown player, ignore
-          // Update clientId in lobby records
+          if (playerIndex === -1) return;
           const updatedLobby = store.lobbyPlayers.map((p, i) => 
             i === playerIndex ? { ...p, clientId: data.clientId } : p
           );
           set({ lobbyPlayers: updatedLobby });
-          // Send reconnecting client their player index and current state
           store.session?.send('reconnect', { clientId: data.clientId, playerIndex, state: store.state });
           return;
         }
         
         if (existingIndex >= 0) {
-          // Lobby phase — same name reconnecting, update their clientId
           const players = store.lobbyPlayers.map((p, i) =>
             i === existingIndex ? { ...p, clientId: data.clientId } : p
           );
           set({ lobbyPlayers: players });
           store.session?.send('lobby_update', players);
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
+          store.session?.send('lobby_map_size', { mapSize: get().mapSize });
         } else {
           if (store.lobbyPlayers.length >= 4) return;
           const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[store.lobbyPlayers.length], clientId: data.clientId }];
           set({ lobbyPlayers: players });
           store.session?.send('lobby_update', players);
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
+          store.session?.send('lobby_map_size', { mapSize: get().mapSize });
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
@@ -192,8 +196,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
         set({ lobbyPlayers: players, localPlayerId: myIdx >= 0 ? myIdx : store.localPlayerId });
       } else if (type === 'lobby_timer') {
         set({ turnTimerSeconds: data.seconds });
+      } else if (type === 'lobby_map_size') {
+        set({ mapSize: data.mapSize });
       } else if (type === 'reconnect') {
-        // Mid-game reconnection: host sends us our player index and current state
         if (data.clientId !== store.clientId) return;
         const state = data.state as GameState;
         const dm = deriveMode(state, data.playerIndex);
@@ -216,8 +221,10 @@ export const useGameStore = create<GameStore>()((set, get) => {
     networkMode: 'local' as const, session: null, localPlayerId: 0,
     roomCode: null, lobbyPlayers: [] as LobbyPlayer[], clientId: null,
     tradeOffer: null, turnTimerSeconds: null as number | null,
+    mapSize: 'standard' as MapSize,
 
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
+    setMapSize: (size) => set({ mapSize: size }),
 
     setLobbyPlayerColor: (playerIndex, color) => {
       const { lobbyPlayers, networkMode, session } = get();
@@ -230,9 +237,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
       session?.send('lobby_update', updated);
     },
 
-    startGame: (names, colors, timerSeconds) => {
-      const state = Engine.createGame(names, colors, timerSeconds);
-      set({ state, mode: 'setup_settlement', validTargets: Engine.getValidSetupVertices(state), networkMode: 'local', localPlayerId: 0 });
+    startGame: (names, colors, timerSeconds, mapSize) => {
+      const ms = mapSize ?? get().mapSize;
+      const state = Engine.createGame(names, colors, timerSeconds, ms);
+      const dm = deriveMode(state, 0);
+      set({ state, ...dm, networkMode: 'local', localPlayerId: 0 });
     },
 
     createRoom: async (hostName) => {
@@ -251,9 +260,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     },
 
     startNetworkGame: () => {
-      const { lobbyPlayers, session, networkMode, turnTimerSeconds } = get();
+      const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
-      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds);
+      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
@@ -262,6 +271,26 @@ export const useGameStore = create<GameStore>()((set, get) => {
     leaveRoom: () => {
       get().session?.disconnect();
       set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null });
+    },
+
+    voteMap: (vote) => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state || state.phase !== 'map_vote') return;
+
+      if (networkMode === 'client') {
+        session?.send('intent', { action: 'voteMap', playerId: localPlayerId, vote });
+        return;
+      }
+
+      // local or host
+      const pid = networkMode === 'local' ? 
+        // In local mode, find first player who hasn't voted yet
+        state.players.find(p => state.mapVotes[p.id] === undefined)?.id ?? 0 
+        : localPlayerId;
+      const ns = Engine.voteMap(state, pid, vote);
+      const dm = deriveMode(ns, get().localPlayerId);
+      set({ state: ns, ...dm });
+      broadcast();
     },
 
     onVertexClick: (key) => {

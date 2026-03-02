@@ -3,6 +3,7 @@ import { PlayerPanel } from '@/components/game/PlayerPanel';
 import { ActionTray } from '@/components/game/ActionTray';
 import { GameLog } from '@/components/game/GameLog';
 import { BuildCostsCard } from '@/components/game/BuildCostsCard';
+import { MapVoteBanner } from '@/components/game/MapVoteBanner';
 import { useGameStore } from '@/stores/gameStore';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,8 @@ const Game = () => {
     navigate('/');
   };
 
+  const isMapVote = state.phase === 'map_vote';
+
   return (
     <div className="h-screen flex flex-col lg:flex-row bg-background overflow-hidden">
       <div className="flex-1 min-h-0 p-2 relative">
@@ -49,7 +52,11 @@ const Game = () => {
           </div>
         )}
 
-        <ActionTray />
+        {isMapVote ? (
+          <MapVoteBanner />
+        ) : (
+          <ActionTray />
+        )}
         <PlayerPanel />
         <GameLog />
       </div>

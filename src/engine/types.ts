@@ -1,7 +1,8 @@
 export type TerrainType = 'forest' | 'fields' | 'pasture' | 'hills' | 'mountains' | 'desert';
 export type ResourceType = 'wood' | 'wheat' | 'sheep' | 'brick' | 'ore';
 export type DevCardType = 'knight' | 'road_building' | 'year_of_plenty' | 'monopoly' | 'victory_point';
-export type GamePhase = 'setup_settlement' | 'setup_road' | 'roll' | 'robber_discard' | 'robber_move' | 'robber_steal' | 'main' | 'finished';
+export type GamePhase = 'map_vote' | 'setup_settlement' | 'setup_road' | 'roll' | 'robber_discard' | 'robber_move' | 'robber_steal' | 'main' | 'finished';
+export type MapSize = 'small' | 'standard' | 'large';
 
 export const ALL_RESOURCES: ResourceType[] = ['wood', 'wheat', 'sheep', 'brick', 'ore'];
 
@@ -83,6 +84,9 @@ export interface GameState {
   hexSize: number;
   turnTimerSeconds: number | null;
   turnStartedAt: number | null;
+  mapSize: MapSize;
+  mapVotes: Record<number, 'keep' | 'reroll'>;
+  mapVoteComplete: boolean;
 }
 
 export function emptyResources(): Record<ResourceType, number> {
