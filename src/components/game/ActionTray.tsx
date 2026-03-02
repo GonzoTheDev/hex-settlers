@@ -80,7 +80,8 @@ export function ActionTray() {
               <Button variant="outline" size="sm" onClick={enterBuildRoad}
                 disabled={!canAfford(myPlayer.resources, BUILD_COSTS.road) || myPlayer.roadsLeft === 0}>🛤 Road</Button>
               <Button variant="outline" size="sm" onClick={enterBuildSettlement}
-                disabled={!canAfford(myPlayer.resources, BUILD_COSTS.settlement) || myPlayer.settlementsLeft === 0}>🏠 Settlement</Button>
+                disabled={!canAfford(myPlayer.resources, BUILD_COSTS.settlement) || myPlayer.settlementsLeft === 0}
+                title={`Settlements left: ${myPlayer.settlementsLeft} | W:${myPlayer.resources.wood} B:${myPlayer.resources.brick} Wh:${myPlayer.resources.wheat} S:${myPlayer.resources.sheep}`}>🏠 Settlement</Button>
               <Button variant="outline" size="sm" onClick={enterBuildCity}
                 disabled={!canAfford(myPlayer.resources, BUILD_COSTS.city) || myPlayer.citiesLeft === 0}>🏰 City</Button>
               <Button variant="outline" size="sm" onClick={buyDevCard}
