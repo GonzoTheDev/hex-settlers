@@ -468,6 +468,18 @@ export function getVictoryPoints(state: GameState, playerId: number): number {
   return vp;
 }
 
+/** VP visible to other players — excludes hidden VP dev cards */
+export function getPublicVictoryPoints(state: GameState, playerId: number): number {
+  const p = state.players[playerId];
+  let vp = 0;
+  for (const v of Object.values(state.vertices)) {
+    if (v.building?.player === playerId) vp += v.building.type === 'city' ? 2 : 1;
+  }
+  if (p.hasLongestRoad) vp += 2;
+  if (p.hasLargestArmy) vp += 2;
+  return vp;
+}
+
 function checkWinner(state: GameState) {
   if ((state.phase as string) === 'finished') return;
   const activePlayers = state.players.filter(p => !p.resigned);

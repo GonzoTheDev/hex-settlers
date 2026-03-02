@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useGameStore } from '@/stores/gameStore';
 import { ALL_RESOURCES, DevCardType } from '@/engine/types';
-import { getVictoryPoints } from '@/engine/game';
+import { getVictoryPoints, getPublicVictoryPoints } from '@/engine/game';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -27,8 +27,8 @@ export function PlayerPanel() {
     <div className="space-y-2">
       {state.players.map(p => {
         const active = p.id === state.currentPlayer;
-        const vp = getVictoryPoints(state, p.id);
         const isMe = isLocal || p.id === localPlayerId;
+        const vp = isMe ? getVictoryPoints(state, p.id) : getPublicVictoryPoints(state, p.id);
         const totalCards = ALL_RESOURCES.reduce((s, r) => s + p.resources[r], 0);
 
         return (
