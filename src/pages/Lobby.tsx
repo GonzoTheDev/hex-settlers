@@ -192,55 +192,11 @@ const Lobby = () => {
           <p className="text-white/70">A strategy board game of trade &amp; expansion</p>
         </header>
 
-        <Tabs defaultValue="local" className="bg-card/95 backdrop-blur-sm rounded-xl border shadow-lg overflow-hidden">
-          <TabsList className="w-full grid grid-cols-3 rounded-none">
-            <TabsTrigger value="local">🎮 Local</TabsTrigger>
+        <Tabs defaultValue="create" className="bg-card/95 backdrop-blur-sm rounded-xl border shadow-lg overflow-hidden">
+          <TabsList className="w-full grid grid-cols-2 rounded-none">
             <TabsTrigger value="create">🌐 Create</TabsTrigger>
             <TabsTrigger value="join">🔗 Join</TabsTrigger>
           </TabsList>
-
-          <TabsContent value="local" className="p-6 space-y-4">
-            <div>
-              <label className="text-sm font-medium text-card-foreground block mb-1.5">Number of Players</label>
-              <div className="flex gap-2">
-                {[2, 3, 4].map(n => (
-                  <Button key={n} variant={count === n ? 'default' : 'outline'} size="sm" onClick={() => setCount(n)}>
-                    {n} Players
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <div className="space-y-3">
-              {Array.from({ length: count }).map((_, i) => (
-                <div key={i} className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: localColors[i] }} />
-                    <Input value={names[i]} onChange={e => { const ns = [...names]; ns[i] = e.target.value; setNames(ns); }}
-                      placeholder={`Player ${i + 1}`} />
-                  </div>
-                  <ColorPicker
-                    selected={localColors[i]}
-                    taken={takenLocalColors}
-                    onChange={(c) => { const nc = [...localColors]; nc[i] = c; setLocalColors(nc); }}
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-card-foreground block mb-1.5">⏱ Turn Timer</label>
-              <div className="flex flex-wrap gap-1.5">
-                {TIMER_OPTIONS.map(opt => (
-                  <Button key={opt.label} variant={localTimer === opt.value ? 'default' : 'outline'} size="sm" onClick={() => setLocalTimer(opt.value)}>
-                    {opt.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <Button onClick={handleLocalStart} className="w-full" size="lg">🎲 Start Local Game</Button>
-            <p className="text-xs text-center text-muted-foreground">All players share this screen</p>
-          </TabsContent>
 
           <TabsContent value="create" className="p-6 space-y-4">
             <p className="text-sm text-muted-foreground">Create an online room and share the code with friends.</p>
