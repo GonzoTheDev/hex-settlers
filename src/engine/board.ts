@@ -63,8 +63,9 @@ const MAP_CONFIGS: Record<MapSize, { radius: number; terrains: TerrainType[]; nu
       'hills', 'hills', 'hills', 'hills', 'hills',
       'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
       'desert', 'desert',
+      'forest', 'fields', 'pasture', 'hills', 'mountains', 'forest', 'pasture',
     ],
-    numbers: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12],
+    numbers: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12, 3, 4, 5, 9, 10, 11, 6],
   },
 };
 
