@@ -148,6 +148,7 @@ export function rollDice(state: GameState): GameState {
 }
 
 function distributeResources(state: GameState, roll: number) {
+  const gains: Record<number, Record<string, number>> = {};
   for (const hex of state.hexes) {
     if (hex.number !== roll) continue;
     const hk = `${hex.q},${hex.r}`;
@@ -156,8 +157,15 @@ function distributeResources(state: GameState, roll: number) {
     if (!res) continue;
     for (const v of Object.values(state.vertices)) {
       if (!v.building || !v.adjacentHexKeys.includes(hk)) continue;
-      state.players[v.building.player].resources[res] += v.building.type === 'city' ? 2 : 1;
+      const amt = v.building.type === 'city' ? 2 : 1;
+      state.players[v.building.player].resources[res] += amt;
+      if (!gains[v.building.player]) gains[v.building.player] = {};
+      gains[v.building.player][res] = (gains[v.building.player][res] || 0) + amt;
     }
+  }
+  for (const [pid, resources] of Object.entries(gains)) {
+    const parts = Object.entries(resources).map(([r, n]) => `${n} ${r}`);
+    state.log = [...state.log, `${state.players[Number(pid)].name} received ${parts.join(', ')}`];
   }
 }
 
