@@ -74,8 +74,8 @@ export function PlayerPanel() {
             <div className="flex gap-1 mt-1.5 flex-wrap text-xs text-muted-foreground">
               {p.hasLongestRoad && <span className="bg-accent/20 text-accent-foreground px-1 rounded">🛤 Longest</span>}
               {p.hasLargestArmy && <span className="bg-accent/20 text-accent-foreground px-1 rounded">⚔️ Largest</span>}
-              <span>⚔️{p.knightsPlayed}</span>
-              <span>🛤{p.longestRoadLength}</span>
+              <span title="Knights played">⚔️{p.knightsPlayed}</span>
+              <span title="Longest road length">🛤{p.longestRoadLength}</span>
               <span title="Roads left">🛤×{p.roadsLeft}</span>
               <span title="Settlements left">🏠×{p.settlementsLeft}</span>
               <span title="Cities left">🏰×{p.citiesLeft}</span>
