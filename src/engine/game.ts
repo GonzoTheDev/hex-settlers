@@ -31,7 +31,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
 
   const players: PlayerState[] = playerNames.map((name, i) => ({
     id: i, name, color: playerColors?.[i] ?? PLAYER_COLORS[i],
-    resources: emptyResources(), devCards: [],
+    resources: { wood: 1, wheat: 1, sheep: 1, brick: 1, ore: 1 }, devCards: [],
     knightsPlayed: 0, hasLongestRoad: false, hasLargestArmy: false, longestRoadLength: 0,
     ports: [], settlementsLeft: 5, citiesLeft: 4, roadsLeft: 15,
     devCardBoughtThisTurn: false, devCardPlayedThisTurn: false, resigned: false,
