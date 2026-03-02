@@ -76,6 +76,9 @@ export function PlayerPanel() {
               {p.hasLargestArmy && <span className="bg-accent/20 text-accent-foreground px-1 rounded">⚔️ Largest</span>}
               <span>⚔️{p.knightsPlayed}</span>
               <span>🛤{p.longestRoadLength}</span>
+              <span title="Roads left">🛤×{p.roadsLeft}</span>
+              <span title="Settlements left">🏠×{p.settlementsLeft}</span>
+              <span title="Cities left">🏰×{p.citiesLeft}</span>
             </div>
           </div>
         );
