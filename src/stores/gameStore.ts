@@ -74,6 +74,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
       case 'robber_move':
         return { mode: 'move_robber', validTargets: [] };
       default:
+        if (state.roadBuildingLeft > 0 && state.currentPlayer === pid) {
+          return { mode: 'road_building', validTargets: Engine.getValidRoadEdges(state, pid) };
+        }
         return { mode: 'none', validTargets: [] };
     }
   };
