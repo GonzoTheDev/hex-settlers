@@ -55,10 +55,10 @@ const Lobby = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (store.state && store.networkMode !== 'local') {
+    if (store.state) {
       navigate('/game');
     }
-  }, [store.state, store.networkMode, navigate]);
+  }, [store.state, navigate]);
 
   const handleLocalStart = () => {
     const n = names.slice(0, count).filter(n => n.trim());

@@ -141,11 +141,37 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     if (store.networkMode === 'host') {
       if (type === 'join_request') {
-        if (store.lobbyPlayers.length >= 4) return;
-        const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[store.lobbyPlayers.length], clientId: data.clientId }];
-        set({ lobbyPlayers: players });
-        store.session?.send('lobby_update', players);
-        store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
+        const existingIndex = store.lobbyPlayers.findIndex(p => p.name === data.name);
+        
+        if (store.state) {
+          // Game already started — reconnect by name
+          const playerIndex = store.state.players.findIndex(p => p.name === data.name);
+          if (playerIndex === -1) return; // unknown player, ignore
+          // Update clientId in lobby records
+          const updatedLobby = store.lobbyPlayers.map((p, i) => 
+            i === playerIndex ? { ...p, clientId: data.clientId } : p
+          );
+          set({ lobbyPlayers: updatedLobby });
+          // Send reconnecting client their player index and current state
+          store.session?.send('reconnect', { clientId: data.clientId, playerIndex, state: store.state });
+          return;
+        }
+        
+        if (existingIndex >= 0) {
+          // Lobby phase — same name reconnecting, update their clientId
+          const players = store.lobbyPlayers.map((p, i) =>
+            i === existingIndex ? { ...p, clientId: data.clientId } : p
+          );
+          set({ lobbyPlayers: players });
+          store.session?.send('lobby_update', players);
+          store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
+        } else {
+          if (store.lobbyPlayers.length >= 4) return;
+          const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[store.lobbyPlayers.length], clientId: data.clientId }];
+          set({ lobbyPlayers: players });
+          store.session?.send('lobby_update', players);
+          store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
+        }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
         const updated = store.lobbyPlayers.map((p, i) => i === playerIndex ? { ...p, color } : p);
@@ -163,6 +189,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
         set({ lobbyPlayers: players, localPlayerId: myIdx >= 0 ? myIdx : store.localPlayerId });
       } else if (type === 'lobby_timer') {
         set({ turnTimerSeconds: data.seconds });
+      } else if (type === 'reconnect') {
+        // Mid-game reconnection: host sends us our player index and current state
+        if (data.clientId !== store.clientId) return;
+        const state = data.state as GameState;
+        const dm = deriveMode(state, data.playerIndex);
+        set({ state, localPlayerId: data.playerIndex, ...dm });
       } else if (type === 'state_update') {
         const state = data as GameState;
         const dm = deriveMode(state, get().localPlayerId);
