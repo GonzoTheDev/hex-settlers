@@ -4,6 +4,7 @@ import { useGameStore } from '@/stores/gameStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PLAYER_COLORS } from '@/engine/types';
+import type { MapSize } from '@/engine/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const AVAILABLE_COLORS = [
@@ -19,6 +20,12 @@ const TIMER_OPTIONS = [
   { label: '2m', value: 120 },
   { label: '3m', value: 180 },
   { label: '5m', value: 300 },
+];
+
+const MAP_SIZE_OPTIONS: { label: string; value: MapSize; desc: string }[] = [
+  { label: '🏝️ Small', value: 'small', desc: '7 hexes' },
+  { label: '🗺️ Standard', value: 'standard', desc: '19 hexes' },
+  { label: '🌍 Large', value: 'large', desc: '37 hexes' },
 ];
 
 function ColorPicker({ selected, taken, onChange }: { selected: string; taken: string[]; onChange: (c: string) => void }) {
@@ -50,6 +57,7 @@ const Lobby = () => {
   const [joinName, setJoinName] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [localTimer, setLocalTimer] = useState<number | null>(null);
+  const [localMapSize, setLocalMapSize] = useState<MapSize>('standard');
 
   const store = useGameStore();
   const navigate = useNavigate();
@@ -63,7 +71,7 @@ const Lobby = () => {
   const handleLocalStart = () => {
     const n = names.slice(0, count).filter(n => n.trim());
     if (n.length < 2) return;
-    store.startGame(n, localColors.slice(0, count), localTimer);
+    store.startGame(n, localColors.slice(0, count), localTimer, localMapSize);
     navigate('/game');
   };
 
@@ -139,28 +147,53 @@ const Lobby = () => {
             </div>
 
             {store.networkMode === 'host' && (
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-card-foreground block">⏱ Turn Timer</label>
-                <div className="flex flex-wrap gap-1.5 justify-center">
-                  {TIMER_OPTIONS.map(opt => (
-                    <Button
-                      key={opt.label}
-                      variant={store.turnTimerSeconds === opt.value ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => {
-                        store.setLobbyTimerSeconds(opt.value);
-                        store.session?.send('lobby_timer', { seconds: opt.value });
-                      }}
-                    >
-                      {opt.label}
-                    </Button>
-                  ))}
+              <>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-card-foreground block">🗺️ Map Size</label>
+                  <div className="flex flex-wrap gap-1.5 justify-center">
+                    {MAP_SIZE_OPTIONS.map(opt => (
+                      <Button
+                        key={opt.value}
+                        variant={store.mapSize === opt.value ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => {
+                          store.setMapSize(opt.value);
+                          store.session?.send('lobby_map_size', { mapSize: opt.value });
+                        }}
+                        title={opt.desc}
+                      >
+                        {opt.label}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-card-foreground block">⏱ Turn Timer</label>
+                  <div className="flex flex-wrap gap-1.5 justify-center">
+                    {TIMER_OPTIONS.map(opt => (
+                      <Button
+                        key={opt.label}
+                        variant={store.turnTimerSeconds === opt.value ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => {
+                          store.setLobbyTimerSeconds(opt.value);
+                          store.session?.send('lobby_timer', { seconds: opt.value });
+                        }}
+                      >
+                        {opt.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
 
-            {store.networkMode === 'client' && store.turnTimerSeconds && (
-              <p className="text-xs text-muted-foreground">⏱ Turn timer: {store.turnTimerSeconds >= 60 ? `${store.turnTimerSeconds / 60}m` : `${store.turnTimerSeconds}s`}</p>
+            {store.networkMode === 'client' && (
+              <div className="space-y-1 text-xs text-muted-foreground">
+                {store.mapSize && <p>🗺️ Map: {MAP_SIZE_OPTIONS.find(o => o.value === store.mapSize)?.label ?? store.mapSize}</p>}
+                {store.turnTimerSeconds && <p>⏱ Turn timer: {store.turnTimerSeconds >= 60 ? `${store.turnTimerSeconds / 60}m` : `${store.turnTimerSeconds}s`}</p>}
+              </div>
             )}
 
             {store.networkMode === 'host' && (

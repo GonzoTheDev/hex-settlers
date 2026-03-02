@@ -47,11 +47,15 @@ export function HexBoard() {
   if (!state) return null;
   const size = state.hexSize;
 
+  // Compute a large enough background rect that covers viewport at any pan/zoom
+  const bgSize = 2000;
+
   return (
     <svg
       className="w-full h-full rounded-lg cursor-grab active:cursor-grabbing select-none"
       viewBox="-300 -270 600 540"
       onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}
+      preserveAspectRatio="xMidYMid slice"
     >
       <defs>
         <radialGradient id="ocean-gradient" cx="50%" cy="50%" r="70%">
@@ -77,9 +81,10 @@ export function HexBoard() {
           <animateTransform attributeName="patternTransform" type="translate" values="0 0;-40 0;-80 0" dur="10s" repeatCount="indefinite" />
         </pattern>
       </defs>
-      <rect x="-300" y="-270" width="600" height="540" fill="url(#ocean-gradient)" />
-      <rect x="-300" y="-270" width="600" height="540" fill="url(#wave-lines)" />
-      <rect x="-300" y="-270" width="600" height="540" fill="url(#wave-lines2)" />
+      {/* Ocean background – large enough to fill viewport at any zoom/pan */}
+      <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#ocean-gradient)" />
+      <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#wave-lines)" />
+      <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#wave-lines2)" />
       {/* Caustic light spots */}
       <circle cx="-120" cy="-80" r="60" fill="hsla(190,60%,65%,0.06)">
         <animate attributeName="r" values="60;75;60" dur="6s" repeatCount="indefinite" />

@@ -1,4 +1,4 @@
-import type { HexTile, TerrainType, ResourceType, VertexData, EdgeData } from './types';
+import type { HexTile, TerrainType, ResourceType, VertexData, EdgeData, MapSize } from './types';
 
 const S3 = Math.sqrt(3);
 const VERTEX_OFFSETS: [number, number][] = [
@@ -36,25 +36,56 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-const TERRAIN_DIST: TerrainType[] = [
-  'forest', 'forest', 'forest', 'forest',
-  'fields', 'fields', 'fields', 'fields',
-  'pasture', 'pasture', 'pasture', 'pasture',
-  'hills', 'hills', 'hills',
-  'mountains', 'mountains', 'mountains',
-  'desert',
-];
+const MAP_CONFIGS: Record<MapSize, { radius: number; terrains: TerrainType[]; numbers: number[] }> = {
+  small: {
+    radius: 1,
+    terrains: ['forest', 'fields', 'pasture', 'hills', 'mountains', 'desert', 'forest'],
+    numbers: [3, 4, 5, 8, 9, 11],
+  },
+  standard: {
+    radius: 2,
+    terrains: [
+      'forest', 'forest', 'forest', 'forest',
+      'fields', 'fields', 'fields', 'fields',
+      'pasture', 'pasture', 'pasture', 'pasture',
+      'hills', 'hills', 'hills',
+      'mountains', 'mountains', 'mountains',
+      'desert',
+    ],
+    numbers: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12],
+  },
+  large: {
+    radius: 3,
+    terrains: [
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'hills', 'hills', 'hills', 'hills', 'hills',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+      'desert', 'desert',
+    ],
+    numbers: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12],
+  },
+};
 
-const NUMBER_DIST = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+export function hexSizeForMap(mapSize: MapSize): number {
+  switch (mapSize) {
+    case 'small': return 65;
+    case 'standard': return 50;
+    case 'large': return 38;
+  }
+}
 
-export function generateHexes(): HexTile[] {
+export function generateHexes(mapSize: MapSize = 'standard'): HexTile[] {
+  const config = MAP_CONFIGS[mapSize];
+  const radius = config.radius;
   const positions: { q: number; r: number }[] = [];
-  for (let q = -2; q <= 2; q++)
-    for (let r = -2; r <= 2; r++)
-      if (Math.abs(q + r) <= 2) positions.push({ q, r });
+  for (let q = -radius; q <= radius; q++)
+    for (let r = -radius; r <= radius; r++)
+      if (Math.abs(q + r) <= radius) positions.push({ q, r });
 
-  const terrains = shuffle(TERRAIN_DIST);
-  const numbers = shuffle(NUMBER_DIST);
+  const terrains = shuffle(config.terrains);
+  const numbers = shuffle(config.numbers);
   let numIdx = 0;
 
   return positions.map((pos, i) => ({

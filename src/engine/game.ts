@@ -1,6 +1,6 @@
-import { GameState, PlayerState, ResourceType, DevCardType, ALL_RESOURCES, TERRAIN_RESOURCE, BUILD_COSTS, PLAYER_COLORS, emptyResources, totalResources, canAfford, subtractResources } from './types';
+import { GameState, PlayerState, ResourceType, DevCardType, MapSize, ALL_RESOURCES, TERRAIN_RESOURCE, BUILD_COSTS, PLAYER_COLORS, emptyResources, totalResources, canAfford, subtractResources } from './types';
 import type { VertexData } from './types';
-import { generateHexes, buildTopology, hKey } from './board';
+import { generateHexes, buildTopology, hKey, hexSizeForMap } from './board';
 
 const DEV_CARD_DECK: DevCardType[] = [
   ...Array(14).fill('knight' as DevCardType),
@@ -23,9 +23,9 @@ function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null): GameState {
-  const size = 50;
-  const hexes = generateHexes();
+export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard'): GameState {
+  const size = hexSizeForMap(mapSize);
+  const hexes = generateHexes(mapSize);
   const { vertices, edges } = buildTopology(hexes, size);
   const desertHex = hexes.find(h => h.terrain === 'desert')!;
 
@@ -39,15 +39,46 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
 
   return {
     hexes, vertices, edges, players,
-    currentPlayer: 0, phase: 'setup_settlement',
+    currentPlayer: 0, phase: 'map_vote',
     setupRound: 1, setupIndex: 0, setupPlacedVertex: null,
     dice: null, devCardDeck: shuffleArray(DEV_CARD_DECK),
     robberHex: hKey(desertHex.q, desertHex.r),
     turnNumber: 0, winner: null,
-    log: ['Game started!'], pendingDiscards: [], stealTargets: [],
+    log: ['Map generated! All players vote to keep or re-roll.'], pendingDiscards: [], stealTargets: [],
     roadBuildingLeft: 0, hexSize: size,
-    turnTimerSeconds: turnTimerSeconds ?? null, turnStartedAt: turnTimerSeconds ? Date.now() : null,
+    turnTimerSeconds: turnTimerSeconds ?? null, turnStartedAt: null,
+    mapSize, mapVotes: {}, mapVoteComplete: false,
   };
+}
+
+export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'reroll'): GameState {
+  if (state.phase !== 'map_vote') return state;
+  const s = deepClone(state);
+  s.mapVotes[playerId] = vote;
+  s.log = [...s.log, `${s.players[playerId].name} voted to ${vote === 'keep' ? 'keep' : 're-roll'} the map`];
+
+  const totalVotes = Object.keys(s.mapVotes).length;
+  if (totalVotes === s.players.length) {
+    const rerollCount = Object.values(s.mapVotes).filter(v => v === 'reroll').length;
+    const keepCount = totalVotes - rerollCount;
+
+    if (rerollCount > keepCount) {
+      s.log = [...s.log, '🗳️ Majority voted to re-roll! Generating new map...'];
+      const newHexes = generateHexes(s.mapSize);
+      const { vertices, edges } = buildTopology(newHexes, s.hexSize);
+      s.hexes = newHexes;
+      s.vertices = vertices;
+      s.edges = edges;
+      const desertHex = newHexes.find(h => h.terrain === 'desert')!;
+      s.robberHex = hKey(desertHex.q, desertHex.r);
+      s.mapVotes = {};
+    } else {
+      s.log = [...s.log, '🗳️ Majority voted to keep the map! Let\'s play!'];
+      s.mapVoteComplete = true;
+      s.phase = 'setup_settlement';
+    }
+  }
+  return s;
 }
 
 export function getSetupPlayer(state: GameState): number {
@@ -369,7 +400,6 @@ export function bankTrade(state: GameState, playerId: number, give: ResourceType
 }
 
 export function playerTrade(state: GameState, fromId: number, toId: number, offer: Record<ResourceType, number>, want: Record<ResourceType, number>): GameState | null {
-  // Validate both sides can afford
   for (const r of ALL_RESOURCES) {
     if (state.players[fromId].resources[r] < (offer[r] || 0)) return null;
     if (state.players[toId].resources[r] < (want[r] || 0)) return null;
@@ -387,7 +417,6 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
 
 export function endTurn(state: GameState): GameState {
   const s = deepClone(state);
-  // Skip resigned players
   let next = (s.currentPlayer + 1) % s.players.length;
   while (s.players[next].resigned && next !== s.currentPlayer) {
     next = (next + 1) % s.players.length;
@@ -507,7 +536,6 @@ export function getPublicVictoryPoints(state: GameState, playerId: number): numb
 function checkWinner(state: GameState) {
   if ((state.phase as string) === 'finished') return;
   const activePlayers = state.players.filter(p => !p.resigned);
-  // If only one player remains, they win
   if (activePlayers.length === 1) {
     state.winner = activePlayers[0].id;
     state.phase = 'finished';
@@ -534,7 +562,6 @@ export function resignPlayer(state: GameState, playerId: number): GameState {
   s.players[playerId].resigned = true;
   s.log = [...s.log, `🏳️ ${s.players[playerId].name} has resigned.`];
   
-  // If it was their turn, advance to next active player
   if (s.currentPlayer === playerId) {
     s.dice = null;
     let next = (s.currentPlayer + 1) % s.players.length;
