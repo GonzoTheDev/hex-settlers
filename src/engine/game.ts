@@ -163,9 +163,13 @@ function distributeResources(state: GameState, roll: number) {
       gains[v.building.player][res] = (gains[v.building.player][res] || 0) + amt;
     }
   }
-  for (const [pid, resources] of Object.entries(gains)) {
-    const parts = Object.entries(resources).map(([r, n]) => `${n} ${r}`);
-    state.log = [...state.log, `${state.players[Number(pid)].name} received ${parts.join(', ')}`];
+  if (Object.keys(gains).length === 0) {
+    state.log = [...state.log, `No resources produced`];
+  } else {
+    for (const [pid, resources] of Object.entries(gains)) {
+      const parts = Object.entries(resources).map(([r, n]) => `${n} ${r}`);
+      state.log = [...state.log, `${state.players[Number(pid)].name} received ${parts.join(', ')}`];
+    }
   }
 }
 
