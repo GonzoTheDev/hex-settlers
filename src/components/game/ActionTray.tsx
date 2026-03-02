@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
 import { BUILD_COSTS, canAfford } from '@/engine/types';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { DevCardDialog } from './DevCardDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { TradeOfferBanner } from './TradeOfferBanner';
 import { TurnTimer } from './TurnTimer';
+import { playBell, playDiceRoll, playBuild, playWin } from '@/lib/sounds';
 
 export function ActionTray() {
   const state = useGameStore(s => s.state);
@@ -18,13 +19,29 @@ export function ActionTray() {
   const [showBankTrade, setShowBankTrade] = useState(false);
   const [showPlayerTrade, setShowPlayerTrade] = useState(false);
   const [showDev, setShowDev] = useState(false);
+  const prevTurn = useRef<number | null>(null);
+  const prevPhase = useRef<string | null>(null);
+
+  const currentPlayer = state?.currentPlayer ?? 0;
+  const phase = state?.phase ?? '';
+  const isMyTurn = !state ? false : (networkMode === 'local' || currentPlayer === localPlayerId);
+
+  useEffect(() => {
+    if (!state) return;
+    if (phase === 'finished' && prevPhase.current !== 'finished') {
+      playWin();
+    } else if (prevTurn.current !== null && currentPlayer !== prevTurn.current && isMyTurn) {
+      playBell();
+    }
+    prevTurn.current = currentPlayer;
+    prevPhase.current = phase;
+  }, [currentPlayer, phase, isMyTurn, state]);
 
   if (!state) return null;
 
   const p = state.players[state.currentPlayer];
   const isSetup = state.phase.startsWith('setup');
   const isMain = state.phase === 'main';
-  const isMyTurn = networkMode === 'local' || state.currentPlayer === localPlayerId;
   const myPlayer = networkMode === 'local' ? p : state.players[localPlayerId];
 
   return (
@@ -56,7 +73,7 @@ export function ActionTray() {
 
       {isMyTurn && (
         <div className="grid grid-cols-2 gap-2">
-          {state.phase === 'roll' && <Button onClick={rollDice} className="col-span-2">🎲 Roll Dice</Button>}
+          {state.phase === 'roll' && <Button onClick={() => { playDiceRoll(); rollDice(); }} className="col-span-2">🎲 Roll Dice</Button>}
 
           {isMain && !['place_road', 'place_settlement', 'place_city', 'road_building', 'move_robber'].includes(mode) && (
             <>

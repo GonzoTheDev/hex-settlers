@@ -2,6 +2,7 @@ import React, { useCallback, useState, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
 import { hexCenter, hexPolygonPoints } from '@/engine/board';
 import { PLAYER_COLORS } from '@/engine/types';
+import { playBuild } from '@/lib/sounds';
 
 const TERRAIN_COLORS: Record<string, string> = {
   forest: '#2d6a30', fields: '#dbb340', pasture: '#7ec850',
@@ -49,10 +50,45 @@ export function HexBoard() {
   return (
     <svg
       className="w-full h-full rounded-lg cursor-grab active:cursor-grabbing select-none"
-      style={{ background: 'hsl(210, 60%, 35%)' }}
       viewBox="-300 -270 600 540"
       onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}
     >
+      <defs>
+        <radialGradient id="ocean-gradient" cx="50%" cy="50%" r="70%">
+          <stop offset="0%" stopColor="hsl(200, 55%, 42%)" />
+          <stop offset="100%" stopColor="hsl(215, 65%, 22%)" />
+        </radialGradient>
+        <filter id="wave-turbulence">
+          <feTurbulence type="fractalNoise" baseFrequency="0.015 0.04" numOctaves={3} seed={2}>
+            <animate attributeName="baseFrequency" values="0.015 0.04;0.018 0.035;0.015 0.04" dur="8s" repeatCount="indefinite" />
+          </feTurbulence>
+          <feDisplacementMap in="SourceGraphic" scale={12} />
+        </filter>
+        <pattern id="wave-lines" x="0" y="0" width="120" height="30" patternUnits="userSpaceOnUse">
+          <path d="M0 15 Q30 5 60 15 Q90 25 120 15" fill="none" stroke="hsla(195,70%,70%,0.12)" strokeWidth="1.5">
+            <animate attributeName="d" values="M0 15 Q30 5 60 15 Q90 25 120 15;M0 15 Q30 25 60 15 Q90 5 120 15;M0 15 Q30 5 60 15 Q90 25 120 15" dur="4s" repeatCount="indefinite" />
+          </path>
+          <animateTransform attributeName="patternTransform" type="translate" values="0 0;60 0;120 0" dur="12s" repeatCount="indefinite" />
+        </pattern>
+        <pattern id="wave-lines2" x="0" y="10" width="80" height="25" patternUnits="userSpaceOnUse">
+          <path d="M0 12 Q20 4 40 12 Q60 20 80 12" fill="none" stroke="hsla(200,60%,60%,0.08)" strokeWidth="1">
+            <animate attributeName="d" values="M0 12 Q20 20 40 12 Q60 4 80 12;M0 12 Q20 4 40 12 Q60 20 80 12;M0 12 Q20 20 40 12 Q60 4 80 12" dur="5s" repeatCount="indefinite" />
+          </path>
+          <animateTransform attributeName="patternTransform" type="translate" values="0 0;-40 0;-80 0" dur="10s" repeatCount="indefinite" />
+        </pattern>
+      </defs>
+      <rect x="-300" y="-270" width="600" height="540" fill="url(#ocean-gradient)" />
+      <rect x="-300" y="-270" width="600" height="540" fill="url(#wave-lines)" />
+      <rect x="-300" y="-270" width="600" height="540" fill="url(#wave-lines2)" />
+      {/* Caustic light spots */}
+      <circle cx="-120" cy="-80" r="60" fill="hsla(190,60%,65%,0.06)">
+        <animate attributeName="r" values="60;75;60" dur="6s" repeatCount="indefinite" />
+        <animate attributeName="cx" values="-120;-100;-120" dur="8s" repeatCount="indefinite" />
+      </circle>
+      <circle cx="100" cy="60" r="50" fill="hsla(195,50%,55%,0.05)">
+        <animate attributeName="r" values="50;65;50" dur="7s" repeatCount="indefinite" />
+        <animate attributeName="cy" values="60;40;60" dur="9s" repeatCount="indefinite" />
+      </circle>
       <g transform={`translate(${pan.x},${pan.y}) scale(${zoom})`}>
         {/* Hexes */}
         {state.hexes.map(hex => {
@@ -135,7 +171,7 @@ export function HexBoard() {
               x1={state.vertices[edge.v1].x} y1={state.vertices[edge.v1].y}
               x2={state.vertices[edge.v2].x} y2={state.vertices[edge.v2].y}
               stroke="#fbbf24" strokeWidth={5} strokeLinecap="round" opacity={0.5}
-              className="cursor-pointer hover:opacity-100" onClick={() => onEdgeClick(ek)} />
+              className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onEdgeClick(ek); }} />
           );
         })}
 
@@ -157,7 +193,7 @@ export function HexBoard() {
           return (
             <circle key={`vt-${vk}`} cx={v.x} cy={v.y} r={8}
               fill="#fbbf24" stroke="#92400e" strokeWidth={1.5} opacity={0.6}
-              className="cursor-pointer hover:opacity-100" onClick={() => onVertexClick(vk)} />
+              className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onVertexClick(vk); }} />
           );
         })}
       </g>
