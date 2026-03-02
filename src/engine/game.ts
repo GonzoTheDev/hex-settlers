@@ -440,12 +440,36 @@ function calculateLongestRoad(state: GameState, playerId: number): number {
 }
 
 function updateLongestRoad(state: GameState) {
-  let best = -1, bestLen = 4;
+  // Recalculate all road lengths
   for (const p of state.players) {
     p.longestRoadLength = calculateLongestRoad(state, p.id);
-    if (p.longestRoadLength > bestLen) { bestLen = p.longestRoadLength; best = p.id; }
   }
-  for (const p of state.players) p.hasLongestRoad = p.id === best;
+
+  // Find current holder
+  const currentHolder = state.players.find(p => p.hasLongestRoad);
+
+  if (currentHolder) {
+    // Someone already has it — only lose it if another player builds strictly longer
+    let challenger = -1, challengerLen = currentHolder.longestRoadLength;
+    for (const p of state.players) {
+      if (p.id === currentHolder.id) continue;
+      if (p.longestRoadLength > challengerLen) { challengerLen = p.longestRoadLength; challenger = p.id; }
+    }
+    if (challenger !== -1) {
+      for (const p of state.players) p.hasLongestRoad = p.id === challenger;
+    }
+    // If current holder drops below 5, they lose it (but no one gets it unless they have 5+)
+    if (currentHolder.longestRoadLength < 5) {
+      currentHolder.hasLongestRoad = false;
+    }
+  } else {
+    // No one has it yet — first to reach 5+ gets it
+    let best = -1, bestLen = 4;
+    for (const p of state.players) {
+      if (p.longestRoadLength > bestLen) { bestLen = p.longestRoadLength; best = p.id; }
+    }
+    for (const p of state.players) p.hasLongestRoad = p.id === best;
+  }
 }
 
 function updateLargestArmy(state: GameState) {
