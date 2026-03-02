@@ -5,11 +5,12 @@ const Index = () => {
 
   return (
     <main
-      className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden"
+      className="h-screen w-screen flex flex-col items-center justify-center relative overflow-hidden"
       style={{
         backgroundImage: 'url(/images/hero-bg.png)',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
       }}
     >
       {/* Dark overlay for readability */}
