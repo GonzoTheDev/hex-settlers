@@ -5,7 +5,7 @@ const Index = () => {
 
   return (
     <main
-      className="h-screen w-screen flex flex-col items-center justify-center relative overflow-hidden"
+      className="h-screen w-screen flex flex-col items-center justify-end relative overflow-hidden"
       style={{
         backgroundImage: 'url(/images/hero-bg.png)',
         backgroundSize: 'cover',
@@ -16,7 +16,7 @@ const Index = () => {
       {/* Dark overlay for readability */}
       <div className="absolute inset-0 bg-black/40" />
 
-      <div className="relative z-10 flex flex-col items-center gap-8 px-4 text-center">
+      <div className="relative z-10 flex flex-col items-center gap-8 px-4 text-center mb-20">
         <h1 className="text-6xl sm:text-8xl font-black text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.7)] tracking-tight leading-none">
           Hex Settlers
         </h1>
