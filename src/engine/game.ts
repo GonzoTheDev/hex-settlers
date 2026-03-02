@@ -142,6 +142,7 @@ export function rollDice(state: GameState): GameState {
   } else {
     distributeResources(s, roll);
     s.phase = 'main';
+    checkWinner(s);
   }
   return s;
 }
@@ -297,6 +298,7 @@ export function playKnight(state: GameState, playerId: number): GameState {
   s.phase = 'robber_move';
   s.log = [...s.log, `${s.players[playerId].name} played a Knight`];
   updateLargestArmy(s);
+  checkWinner(s);
   return s;
 }
 
@@ -386,6 +388,7 @@ export function endTurn(state: GameState): GameState {
   s.roadBuildingLeft = 0;
   s.log = [...s.log, `${s.players[s.currentPlayer].name}'s turn`];
   if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
+  checkWinner(s);
   return s;
 }
 
@@ -454,6 +457,7 @@ export function getVictoryPoints(state: GameState, playerId: number): number {
 }
 
 function checkWinner(state: GameState) {
+  if ((state.phase as string) === 'finished') return;
   const activePlayers = state.players.filter(p => !p.resigned);
   // If only one player remains, they win
   if (activePlayers.length === 1) {
@@ -466,7 +470,11 @@ function checkWinner(state: GameState) {
     if (getVictoryPoints(state, p.id) >= 10 && p.id === state.currentPlayer) {
       state.winner = p.id;
       state.phase = 'finished';
-      state.log = [...state.log, `🎉 ${p.name} wins!`];
+      const vpCards = p.devCards.filter(c => c === 'victory_point').length;
+      if (vpCards > 0) {
+        state.log = [...state.log, `${p.name} reveals ${vpCards} hidden Victory Point card${vpCards > 1 ? 's' : ''}!`];
+      }
+      state.log = [...state.log, `🎉 ${p.name} wins with ${getVictoryPoints(state, p.id)} victory points!`];
     }
   }
 }
