@@ -31,24 +31,37 @@ export function HexBoard() {
   const isEdgeMode = ['setup_road', 'place_road', 'road_building'].includes(mode);
   const isHexMode = mode === 'move_robber';
 
-  const MAX_PAN = 400;
-  const clampPan = (p: { x: number; y: number }) => ({
-    x: Math.max(-MAX_PAN, Math.min(MAX_PAN, p.x)),
-    y: Math.max(-MAX_PAN, Math.min(MAX_PAN, p.y)),
-  });
+  const clampPan = useCallback((p: { x: number; y: number }, z: number) => {
+    const maxPan = 200 + 300 * z;
+    return {
+      x: Math.max(-maxPan, Math.min(maxPan, p.x)),
+      y: Math.max(-maxPan, Math.min(maxPan, p.y)),
+    };
+  }, []);
 
   const onWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
-    setZoom(z => Math.max(0.5, Math.min(3, z - e.deltaY * 0.001)));
-  }, []);
+    setZoom(z => {
+      const nz = Math.max(0.5, Math.min(3, z - e.deltaY * 0.001));
+      setPan(p => clampPan(p, nz));
+      return nz;
+    });
+  }, [clampPan]);
 
-  const onMD = useCallback((e: React.MouseEvent) => { dragging.current = true; last.current = { x: e.clientX, y: e.clientY }; }, []);
-  const onMM = useCallback((e: React.MouseEvent) => {
+  const startDrag = useCallback((x: number, y: number) => { dragging.current = true; last.current = { x, y }; }, []);
+  const moveDrag = useCallback((x: number, y: number) => {
     if (!dragging.current) return;
-    setPan(p => clampPan({ x: p.x + (e.clientX - last.current.x) / zoom, y: p.y + (e.clientY - last.current.y) / zoom }));
-    last.current = { x: e.clientX, y: e.clientY };
-  }, [zoom]);
-  const onMU = useCallback(() => { dragging.current = false; }, []);
+    setPan(p => clampPan({ x: p.x + (x - last.current.x) / zoom, y: p.y + (y - last.current.y) / zoom }, zoom));
+    last.current = { x, y };
+  }, [zoom, clampPan]);
+  const endDrag = useCallback(() => { dragging.current = false; }, []);
+
+  const onMD = useCallback((e: React.MouseEvent) => startDrag(e.clientX, e.clientY), [startDrag]);
+  const onMM = useCallback((e: React.MouseEvent) => moveDrag(e.clientX, e.clientY), [moveDrag]);
+  const onMU = endDrag;
+  const onTS = useCallback((e: React.TouchEvent) => { if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY); }, [startDrag]);
+  const onTM = useCallback((e: React.TouchEvent) => { if (e.touches.length === 1) { e.preventDefault(); moveDrag(e.touches[0].clientX, e.touches[0].clientY); } }, [moveDrag]);
+  const onTE = endDrag;
   const resetView = useCallback(() => { setZoom(1); setPan({ x: 0, y: 0 }); }, []);
 
   if (!state) return null;
@@ -63,6 +76,7 @@ export function HexBoard() {
         className="w-full h-full rounded-lg cursor-grab active:cursor-grabbing select-none"
         viewBox="-300 -270 600 540"
         onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}
+        onTouchStart={onTS} onTouchMove={onTM} onTouchEnd={onTE}
         preserveAspectRatio="xMidYMid slice"
       >
         <defs>
