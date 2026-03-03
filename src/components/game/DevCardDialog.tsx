@@ -18,7 +18,15 @@ export function DevCardDialog({ onClose }: { onClose: () => void }) {
   const [mRes, setMRes] = useState<ResourceType>('wood');
 
   if (!state) return null;
-  const playable = state.players[state.currentPlayer].devCards.filter(c => c !== 'victory_point');
+  const player = state.players[state.currentPlayer];
+  const allCards = player.devCards.filter(c => c !== 'victory_point');
+  // Exclude cards bought this turn
+  const bought = [...player.devCardsBoughtThisTurn];
+  const playable = allCards.filter(c => {
+    const bi = bought.indexOf(c);
+    if (bi !== -1) { bought.splice(bi, 1); return false; }
+    return true;
+  });
   const unique = [...new Set(playable)];
 
   const handlePlay = () => {
