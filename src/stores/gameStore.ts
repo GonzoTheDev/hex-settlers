@@ -172,7 +172,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
         } else {
-          if (store.lobbyPlayers.length >= 4) return;
+          if (store.lobbyPlayers.length >= 8) return;
           const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[store.lobbyPlayers.length], clientId: data.clientId }];
           set({ lobbyPlayers: players });
           store.session?.send('lobby_update', players);

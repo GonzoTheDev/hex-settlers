@@ -119,7 +119,7 @@ const Lobby = () => {
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium text-card-foreground">Players ({store.lobbyPlayers.length}/4)</p>
+              <p className="text-sm font-medium text-card-foreground">Players ({store.lobbyPlayers.length}/8)</p>
               {store.lobbyPlayers.map((p, i) => {
                 const isMe = store.networkMode === 'host' ? i === 0 : p.clientId === store.clientId;
                 return (
@@ -139,7 +139,7 @@ const Lobby = () => {
                   </div>
                 );
               })}
-              {store.lobbyPlayers.length < 4 && (
+              {store.lobbyPlayers.length < 8 && (
                 <div className="border-2 border-dashed border-border rounded-lg p-2.5 text-sm text-muted-foreground">
                   Waiting for players…
                 </div>

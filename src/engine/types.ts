@@ -17,7 +17,7 @@ export const BUILD_COSTS: Record<string, Partial<Record<ResourceType, number>>> 
   dev_card: { wheat: 1, sheep: 1, ore: 1 },
 };
 
-export const PLAYER_COLORS = ['#dc2626', '#2563eb', '#16a34a', '#ea580c'];
+export const PLAYER_COLORS = ['#dc2626', '#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#db2777', '#0891b2', '#854d0e'];
 
 export interface HexTile {
   q: number; r: number;
