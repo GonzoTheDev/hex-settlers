@@ -31,6 +31,12 @@ export function HexBoard() {
   const isEdgeMode = ['setup_road', 'place_road', 'road_building'].includes(mode);
   const isHexMode = mode === 'move_robber';
 
+  const MAX_PAN = 400;
+  const clampPan = (p: { x: number; y: number }) => ({
+    x: Math.max(-MAX_PAN, Math.min(MAX_PAN, p.x)),
+    y: Math.max(-MAX_PAN, Math.min(MAX_PAN, p.y)),
+  });
+
   const onWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
     setZoom(z => Math.max(0.5, Math.min(3, z - e.deltaY * 0.001)));
@@ -39,10 +45,11 @@ export function HexBoard() {
   const onMD = useCallback((e: React.MouseEvent) => { dragging.current = true; last.current = { x: e.clientX, y: e.clientY }; }, []);
   const onMM = useCallback((e: React.MouseEvent) => {
     if (!dragging.current) return;
-    setPan(p => ({ x: p.x + (e.clientX - last.current.x) / zoom, y: p.y + (e.clientY - last.current.y) / zoom }));
+    setPan(p => clampPan({ x: p.x + (e.clientX - last.current.x) / zoom, y: p.y + (e.clientY - last.current.y) / zoom }));
     last.current = { x: e.clientX, y: e.clientY };
   }, [zoom]);
   const onMU = useCallback(() => { dragging.current = false; }, []);
+  const resetView = useCallback(() => { setZoom(1); setPan({ x: 0, y: 0 }); }, []);
 
   if (!state) return null;
   const size = state.hexSize;
@@ -51,157 +58,165 @@ export function HexBoard() {
   const bgSize = 2000;
 
   return (
-    <svg
-      className="w-full h-full rounded-lg cursor-grab active:cursor-grabbing select-none"
-      viewBox="-300 -270 600 540"
-      onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}
-      preserveAspectRatio="xMidYMid slice"
-    >
-      <defs>
-        <radialGradient id="ocean-gradient" cx="50%" cy="50%" r="70%">
-          <stop offset="0%" stopColor="hsl(200, 55%, 42%)" />
-          <stop offset="100%" stopColor="hsl(215, 65%, 22%)" />
-        </radialGradient>
-        <filter id="wave-turbulence">
-          <feTurbulence type="fractalNoise" baseFrequency="0.015 0.04" numOctaves={3} seed={2}>
-            <animate attributeName="baseFrequency" values="0.015 0.04;0.018 0.035;0.015 0.04" dur="8s" repeatCount="indefinite" />
-          </feTurbulence>
-          <feDisplacementMap in="SourceGraphic" scale={12} />
-        </filter>
-        <pattern id="wave-lines" x="0" y="0" width="120" height="30" patternUnits="userSpaceOnUse">
-          <path d="M0 15 Q30 5 60 15 Q90 25 120 15" fill="none" stroke="hsla(195,70%,70%,0.12)" strokeWidth="1.5">
-            <animate attributeName="d" values="M0 15 Q30 5 60 15 Q90 25 120 15;M0 15 Q30 25 60 15 Q90 5 120 15;M0 15 Q30 5 60 15 Q90 25 120 15" dur="4s" repeatCount="indefinite" />
-          </path>
-          <animateTransform attributeName="patternTransform" type="translate" values="0 0;60 0;120 0" dur="12s" repeatCount="indefinite" />
-        </pattern>
-        <pattern id="wave-lines2" x="0" y="10" width="80" height="25" patternUnits="userSpaceOnUse">
-          <path d="M0 12 Q20 4 40 12 Q60 20 80 12" fill="none" stroke="hsla(200,60%,60%,0.08)" strokeWidth="1">
-            <animate attributeName="d" values="M0 12 Q20 20 40 12 Q60 4 80 12;M0 12 Q20 4 40 12 Q60 20 80 12;M0 12 Q20 20 40 12 Q60 4 80 12" dur="5s" repeatCount="indefinite" />
-          </path>
-          <animateTransform attributeName="patternTransform" type="translate" values="0 0;-40 0;-80 0" dur="10s" repeatCount="indefinite" />
-        </pattern>
-      </defs>
-      {/* Ocean background – large enough to fill viewport at any zoom/pan */}
-      <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#ocean-gradient)" />
-      <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#wave-lines)" />
-      <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#wave-lines2)" />
-      {/* Caustic light spots */}
-      <circle cx="-120" cy="-80" r="60" fill="hsla(190,60%,65%,0.06)">
-        <animate attributeName="r" values="60;75;60" dur="6s" repeatCount="indefinite" />
-        <animate attributeName="cx" values="-120;-100;-120" dur="8s" repeatCount="indefinite" />
-      </circle>
-      <circle cx="100" cy="60" r="50" fill="hsla(195,50%,55%,0.05)">
-        <animate attributeName="r" values="50;65;50" dur="7s" repeatCount="indefinite" />
-        <animate attributeName="cy" values="60;40;60" dur="9s" repeatCount="indefinite" />
-      </circle>
-      <g transform={`translate(${pan.x},${pan.y}) scale(${zoom})`}>
-        {/* Hexes */}
-        {state.hexes.map(hex => {
-          const hk = `${hex.q},${hex.r}`;
-          const c = hexCenter(hex.q, hex.r, size);
-          return (
-            <g key={hk} onClick={() => isHexMode && hk !== state.robberHex && onHexClick(hk)}
-              className={isHexMode && hk !== state.robberHex ? 'cursor-pointer' : ''}>
-              <polygon points={hexPolygonPoints(hex.q, hex.r, size)}
-                fill={TERRAIN_COLORS[hex.terrain]} stroke="#5c4a32" strokeWidth={2}
-                opacity={isHexMode && hk !== state.robberHex ? 0.85 : 1} />
-              <text x={c.x} y={c.y - 10} textAnchor="middle" fontSize={18}>{TERRAIN_EMOJI[hex.terrain]}</text>
-              {hex.number && (
-                <>
-                  <circle cx={c.x} cy={c.y + 12} r={14} fill="#fef3c7" stroke="#92400e" strokeWidth={1.5} />
-                  <text x={c.x} y={c.y + 16} textAnchor="middle" fontSize={13} fontWeight="bold"
-                    fill={hex.number === 6 || hex.number === 8 ? '#dc2626' : '#1a1a1a'}>{hex.number}</text>
-                  <text x={c.x} y={c.y + 25} textAnchor="middle" fontSize={5} fill="#666">
-                    {'•'.repeat(PROB_DOTS[hex.number] || 0)}
-                  </text>
-                </>
-              )}
-              {hex.hasRobber && <text x={c.x + 18} y={c.y - 8} textAnchor="middle" fontSize={20}>🦹</text>}
-            </g>
-          );
-        })}
+    <div className="relative w-full h-full">
+      <svg
+        className="w-full h-full rounded-lg cursor-grab active:cursor-grabbing select-none"
+        viewBox="-300 -270 600 540"
+        onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <defs>
+          <radialGradient id="ocean-gradient" cx="50%" cy="50%" r="70%">
+            <stop offset="0%" stopColor="hsl(200, 55%, 42%)" />
+            <stop offset="100%" stopColor="hsl(215, 65%, 22%)" />
+          </radialGradient>
+          <filter id="wave-turbulence">
+            <feTurbulence type="fractalNoise" baseFrequency="0.015 0.04" numOctaves={3} seed={2}>
+              <animate attributeName="baseFrequency" values="0.015 0.04;0.018 0.035;0.015 0.04" dur="8s" repeatCount="indefinite" />
+            </feTurbulence>
+            <feDisplacementMap in="SourceGraphic" scale={12} />
+          </filter>
+          <pattern id="wave-lines" x="0" y="0" width="120" height="30" patternUnits="userSpaceOnUse">
+            <path d="M0 15 Q30 5 60 15 Q90 25 120 15" fill="none" stroke="hsla(195,70%,70%,0.12)" strokeWidth="1.5">
+              <animate attributeName="d" values="M0 15 Q30 5 60 15 Q90 25 120 15;M0 15 Q30 25 60 15 Q90 5 120 15;M0 15 Q30 5 60 15 Q90 25 120 15" dur="4s" repeatCount="indefinite" />
+            </path>
+            <animateTransform attributeName="patternTransform" type="translate" values="0 0;60 0;120 0" dur="12s" repeatCount="indefinite" />
+          </pattern>
+          <pattern id="wave-lines2" x="0" y="10" width="80" height="25" patternUnits="userSpaceOnUse">
+            <path d="M0 12 Q20 4 40 12 Q60 20 80 12" fill="none" stroke="hsla(200,60%,60%,0.08)" strokeWidth="1">
+              <animate attributeName="d" values="M0 12 Q20 20 40 12 Q60 4 80 12;M0 12 Q20 4 40 12 Q60 20 80 12;M0 12 Q20 20 40 12 Q60 4 80 12" dur="5s" repeatCount="indefinite" />
+            </path>
+            <animateTransform attributeName="patternTransform" type="translate" values="0 0;-40 0;-80 0" dur="10s" repeatCount="indefinite" />
+          </pattern>
+        </defs>
+        {/* Ocean background – large enough to fill viewport at any zoom/pan */}
+        <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#ocean-gradient)" />
+        <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#wave-lines)" />
+        <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#wave-lines2)" />
+        {/* Caustic light spots */}
+        <circle cx="-120" cy="-80" r="60" fill="hsla(190,60%,65%,0.06)">
+          <animate attributeName="r" values="60;75;60" dur="6s" repeatCount="indefinite" />
+          <animate attributeName="cx" values="-120;-100;-120" dur="8s" repeatCount="indefinite" />
+        </circle>
+        <circle cx="100" cy="60" r="50" fill="hsla(195,50%,55%,0.05)">
+          <animate attributeName="r" values="50;65;50" dur="7s" repeatCount="indefinite" />
+          <animate attributeName="cy" values="60;40;60" dur="9s" repeatCount="indefinite" />
+        </circle>
+        <g transform={`translate(${pan.x},${pan.y}) scale(${zoom})`}>
+          {/* Hexes */}
+          {state.hexes.map(hex => {
+            const hk = `${hex.q},${hex.r}`;
+            const c = hexCenter(hex.q, hex.r, size);
+            return (
+              <g key={hk} onClick={() => isHexMode && hk !== state.robberHex && onHexClick(hk)}
+                className={isHexMode && hk !== state.robberHex ? 'cursor-pointer' : ''}>
+                <polygon points={hexPolygonPoints(hex.q, hex.r, size)}
+                  fill={TERRAIN_COLORS[hex.terrain]} stroke="#5c4a32" strokeWidth={2}
+                  opacity={isHexMode && hk !== state.robberHex ? 0.85 : 1} />
+                <text x={c.x} y={c.y - 10} textAnchor="middle" fontSize={18}>{TERRAIN_EMOJI[hex.terrain]}</text>
+                {hex.number && (
+                  <>
+                    <circle cx={c.x} cy={c.y + 12} r={14} fill="#fef3c7" stroke="#92400e" strokeWidth={1.5} />
+                    <text x={c.x} y={c.y + 16} textAnchor="middle" fontSize={13} fontWeight="bold"
+                      fill={hex.number === 6 || hex.number === 8 ? '#dc2626' : '#1a1a1a'}>{hex.number}</text>
+                    <text x={c.x} y={c.y + 25} textAnchor="middle" fontSize={5} fill="#666">
+                      {'•'.repeat(PROB_DOTS[hex.number] || 0)}
+                    </text>
+                  </>
+                )}
+                {hex.hasRobber && <text x={c.x + 18} y={c.y - 8} textAnchor="middle" fontSize={20}>🦹</text>}
+              </g>
+            );
+          })}
 
-        {/* Port labels */}
-        {(() => {
-          // Group port vertices by edge to show one label per port
-          const portEdges: { v1: typeof state.vertices[string]; v2: typeof state.vertices[string]; port: NonNullable<typeof state.vertices[string]['port']> }[] = [];
-          const seen = new Set<string>();
-          for (const v of Object.values(state.vertices)) {
-            if (!v.port) continue;
-            for (const adjKey of v.adjacentVertexKeys) {
-              const adj = state.vertices[adjKey];
-              if (adj?.port?.type === v.port.type) {
-                const pairKey = v.key < adjKey ? `${v.key}|${adjKey}` : `${adjKey}|${v.key}`;
-                if (!seen.has(pairKey)) {
-                  seen.add(pairKey);
-                  portEdges.push({ v1: v, v2: adj, port: v.port });
+          {/* Port labels */}
+          {(() => {
+            const portEdges: { v1: typeof state.vertices[string]; v2: typeof state.vertices[string]; port: NonNullable<typeof state.vertices[string]['port']> }[] = [];
+            const seen = new Set<string>();
+            for (const v of Object.values(state.vertices)) {
+              if (!v.port) continue;
+              for (const adjKey of v.adjacentVertexKeys) {
+                const adj = state.vertices[adjKey];
+                if (adj?.port?.type === v.port.type) {
+                  const pairKey = v.key < adjKey ? `${v.key}|${adjKey}` : `${adjKey}|${v.key}`;
+                  if (!seen.has(pairKey)) {
+                    seen.add(pairKey);
+                    portEdges.push({ v1: v, v2: adj, port: v.port });
+                  }
                 }
               }
             }
-          }
-          const PORT_ICON: Record<string, string> = { generic: '❓', wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
-          return portEdges.map(({ v1, v2, port }, i) => {
-            const mx = (v1.x + v2.x) / 2;
-            const my = (v1.y + v2.y) / 2;
-            // Push label outward from center
-            const dist = Math.sqrt(mx * mx + my * my) || 1;
-            const lx = mx + (mx / dist) * 18;
-            const ly = my + (my / dist) * 18;
+            const PORT_ICON: Record<string, string> = { generic: '❓', wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
+            return portEdges.map(({ v1, v2, port }, i) => {
+              const mx = (v1.x + v2.x) / 2;
+              const my = (v1.y + v2.y) / 2;
+              const dist = Math.sqrt(mx * mx + my * my) || 1;
+              const lx = mx + (mx / dist) * 18;
+              const ly = my + (my / dist) * 18;
+              return (
+                <g key={`port-${i}`}>
+                  <line x1={v1.x} y1={v1.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5} strokeDasharray="3,2" opacity={0.5} />
+                  <line x1={v2.x} y1={v2.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5} strokeDasharray="3,2" opacity={0.5} />
+                  <circle cx={lx} cy={ly} r={14} fill="#fff8e1" stroke="#795548" strokeWidth={1.2} />
+                  <text x={lx} y={ly - 2} textAnchor="middle" fontSize={10}>{PORT_ICON[port.type]}</text>
+                  <text x={lx} y={ly + 9} textAnchor="middle" fontSize={7} fontWeight="bold" fill="#5d4037">{port.ratio}:1</text>
+                </g>
+              );
+            });
+          })()}
+
+          {/* Roads */}
+          {Object.values(state.edges).filter(e => e.road).map(e => (
+            <line key={`r-${e.key}`}
+              x1={state.vertices[e.v1].x} y1={state.vertices[e.v1].y}
+              x2={state.vertices[e.v2].x} y2={state.vertices[e.v2].y}
+              stroke={state.players[e.road!.player].color} strokeWidth={5} strokeLinecap="round" />
+          ))}
+
+          {/* Valid edge targets */}
+          {isEdgeMode && validTargets.map(ek => {
+            const edge = state.edges[ek];
+            if (!edge) return null;
             return (
-              <g key={`port-${i}`}>
-                <line x1={v1.x} y1={v1.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5} strokeDasharray="3,2" opacity={0.5} />
-                <line x1={v2.x} y1={v2.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5} strokeDasharray="3,2" opacity={0.5} />
-                <circle cx={lx} cy={ly} r={14} fill="#fff8e1" stroke="#795548" strokeWidth={1.2} />
-                <text x={lx} y={ly - 2} textAnchor="middle" fontSize={10}>{PORT_ICON[port.type]}</text>
-                <text x={lx} y={ly + 9} textAnchor="middle" fontSize={7} fontWeight="bold" fill="#5d4037">{port.ratio}:1</text>
-              </g>
+              <line key={`et-${ek}`}
+                x1={state.vertices[edge.v1].x} y1={state.vertices[edge.v1].y}
+                x2={state.vertices[edge.v2].x} y2={state.vertices[edge.v2].y}
+                stroke="#fbbf24" strokeWidth={5} strokeLinecap="round" opacity={0.5}
+                className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onEdgeClick(ek); }} />
             );
-          });
-        })()}
+          })}
 
-        {/* Roads */}
-        {Object.values(state.edges).filter(e => e.road).map(e => (
-          <line key={`r-${e.key}`}
-            x1={state.vertices[e.v1].x} y1={state.vertices[e.v1].y}
-            x2={state.vertices[e.v2].x} y2={state.vertices[e.v2].y}
-            stroke={state.players[e.road!.player].color} strokeWidth={5} strokeLinecap="round" />
-        ))}
+          {/* Buildings */}
+          {Object.values(state.vertices).filter(v => v.building).map(v => {
+            const isCity = v.building!.type === 'city';
+            const s = isCity ? 10 : 7;
+            return (
+              <rect key={`b-${v.key}`} x={v.x - s} y={v.y - s} width={s * 2} height={s * 2}
+                fill={state.players[v.building!.player].color} stroke="#1a1a1a"
+                strokeWidth={isCity ? 2 : 1.5} rx={isCity ? 3 : 2} />
+            );
+          })}
 
-        {/* Valid edge targets */}
-        {isEdgeMode && validTargets.map(ek => {
-          const edge = state.edges[ek];
-          if (!edge) return null;
-          return (
-            <line key={`et-${ek}`}
-              x1={state.vertices[edge.v1].x} y1={state.vertices[edge.v1].y}
-              x2={state.vertices[edge.v2].x} y2={state.vertices[edge.v2].y}
-              stroke="#fbbf24" strokeWidth={5} strokeLinecap="round" opacity={0.5}
-              className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onEdgeClick(ek); }} />
-          );
-        })}
-
-        {/* Buildings */}
-        {Object.values(state.vertices).filter(v => v.building).map(v => {
-          const isCity = v.building!.type === 'city';
-          const s = isCity ? 10 : 7;
-          return (
-            <rect key={`b-${v.key}`} x={v.x - s} y={v.y - s} width={s * 2} height={s * 2}
-              fill={state.players[v.building!.player].color} stroke="#1a1a1a"
-              strokeWidth={isCity ? 2 : 1.5} rx={isCity ? 3 : 2} />
-          );
-        })}
-
-        {/* Valid vertex targets */}
-        {isVertexMode && validTargets.map(vk => {
-          const v = state.vertices[vk];
-          if (!v) return null;
-          return (
-            <circle key={`vt-${vk}`} cx={v.x} cy={v.y} r={8}
-              fill="#fbbf24" stroke="#92400e" strokeWidth={1.5} opacity={0.6}
-              className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onVertexClick(vk); }} />
-          );
-        })}
-      </g>
-    </svg>
+          {/* Valid vertex targets */}
+          {isVertexMode && validTargets.map(vk => {
+            const v = state.vertices[vk];
+            if (!v) return null;
+            return (
+              <circle key={`vt-${vk}`} cx={v.x} cy={v.y} r={8}
+                fill="#fbbf24" stroke="#92400e" strokeWidth={1.5} opacity={0.6}
+                className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onVertexClick(vk); }} />
+            );
+          })}
+        </g>
+      </svg>
+      {(zoom !== 1 || pan.x !== 0 || pan.y !== 0) && (
+        <button
+          onClick={resetView}
+          className="absolute top-2 right-2 bg-card/80 backdrop-blur-sm text-card-foreground text-xs px-2 py-1 rounded border border-border hover:bg-card transition-colors"
+        >
+          ⟲ Reset View
+        </button>
+      )}
+    </div>
   );
 }
