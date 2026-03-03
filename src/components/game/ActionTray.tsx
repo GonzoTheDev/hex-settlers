@@ -89,7 +89,12 @@ export function ActionTray() {
               <Button variant="outline" size="sm" onClick={() => setShowBankTrade(true)}>🏦 Bank</Button>
               <Button variant="outline" size="sm" onClick={() => setShowPlayerTrade(true)}>🤝 Trade</Button>
               <Button variant="outline" size="sm" onClick={() => setShowDev(true)}
-                disabled={myPlayer.devCards.filter(c => c !== 'victory_point').length === 0 || myPlayer.devCardPlayedThisTurn}>⚡ Play Card</Button>
+                disabled={(() => {
+                  const allCards = myPlayer.devCards.filter(c => c !== 'victory_point');
+                  const bought = [...myPlayer.devCardsBoughtThisTurn];
+                  const playable = allCards.filter(c => { const bi = bought.indexOf(c); if (bi !== -1) { bought.splice(bi, 1); return false; } return true; });
+                  return playable.length === 0 || myPlayer.devCardPlayedThisTurn;
+                })()}>⚡ Play Card</Button>
               <Button onClick={endTurn} className="col-span-2" variant="secondary">✅ End Turn</Button>
             </>
           )}

@@ -34,7 +34,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     resources: { wood: 1, wheat: 1, sheep: 1, brick: 1, ore: 1 }, devCards: [],
     knightsPlayed: 0, hasLongestRoad: false, hasLargestArmy: false, longestRoadLength: 0,
     ports: [], settlementsLeft: 5, citiesLeft: 4, roadsLeft: 15,
-    devCardBoughtThisTurn: false, devCardPlayedThisTurn: false, resigned: false,
+    devCardsBoughtThisTurn: [], devCardPlayedThisTurn: false, resigned: false,
   }));
 
   return {
@@ -325,15 +325,25 @@ export function buyDevCard(state: GameState, playerId: number): GameState {
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.dev_card);
   const card = s.devCardDeck.pop()!;
   s.players[playerId].devCards.push(card);
-  s.players[playerId].devCardBoughtThisTurn = true;
+  s.players[playerId].devCardsBoughtThisTurn.push(card);
   s.log = [...s.log, `${s.players[playerId].name} bought a development card`];
   checkWinner(s);
   return s;
 }
 
+function findPlayableCardIndex(player: PlayerState, card: DevCardType): number {
+  const boughtIndices = new Set<number>();
+  const bought = [...player.devCardsBoughtThisTurn];
+  for (let i = player.devCards.length - 1; i >= 0 && bought.length > 0; i--) {
+    const bi = bought.indexOf(player.devCards[i]);
+    if (bi !== -1) { boughtIndices.add(i); bought.splice(bi, 1); }
+  }
+  return player.devCards.findIndex((c, i) => c === card && !boughtIndices.has(i));
+}
+
 export function playKnight(state: GameState, playerId: number): GameState {
   const s = deepClone(state);
-  const idx = s.players[playerId].devCards.indexOf('knight');
+  const idx = findPlayableCardIndex(s.players[playerId], 'knight');
   if (idx === -1) return state;
   s.players[playerId].devCards.splice(idx, 1);
   s.players[playerId].knightsPlayed++;
@@ -347,7 +357,7 @@ export function playKnight(state: GameState, playerId: number): GameState {
 
 export function playRoadBuilding(state: GameState, playerId: number): GameState {
   const s = deepClone(state);
-  const idx = s.players[playerId].devCards.indexOf('road_building');
+  const idx = findPlayableCardIndex(s.players[playerId], 'road_building');
   if (idx === -1) return state;
   s.players[playerId].devCards.splice(idx, 1);
   s.players[playerId].devCardPlayedThisTurn = true;
@@ -358,7 +368,7 @@ export function playRoadBuilding(state: GameState, playerId: number): GameState 
 
 export function playYearOfPlenty(state: GameState, playerId: number, r1: ResourceType, r2: ResourceType): GameState {
   const s = deepClone(state);
-  const idx = s.players[playerId].devCards.indexOf('year_of_plenty');
+  const idx = findPlayableCardIndex(s.players[playerId], 'year_of_plenty');
   if (idx === -1) return state;
   s.players[playerId].devCards.splice(idx, 1);
   s.players[playerId].devCardPlayedThisTurn = true;
@@ -370,7 +380,7 @@ export function playYearOfPlenty(state: GameState, playerId: number, r1: Resourc
 
 export function playMonopoly(state: GameState, playerId: number, resource: ResourceType): GameState {
   const s = deepClone(state);
-  const idx = s.players[playerId].devCards.indexOf('monopoly');
+  const idx = findPlayableCardIndex(s.players[playerId], 'monopoly');
   if (idx === -1) return state;
   s.players[playerId].devCards.splice(idx, 1);
   s.players[playerId].devCardPlayedThisTurn = true;
@@ -425,7 +435,7 @@ export function endTurn(state: GameState): GameState {
   s.phase = 'roll';
   s.dice = null;
   s.turnNumber++;
-  s.players.forEach(p => { p.devCardBoughtThisTurn = false; p.devCardPlayedThisTurn = false; });
+  s.players.forEach(p => { p.devCardsBoughtThisTurn = []; p.devCardPlayedThisTurn = false; });
   s.roadBuildingLeft = 0;
   s.log = [...s.log, `${s.players[s.currentPlayer].name}'s turn`];
   if (s.turnTimerSeconds) s.turnStartedAt = Date.now();

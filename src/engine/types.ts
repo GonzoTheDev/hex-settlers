@@ -57,7 +57,7 @@ export interface PlayerState {
   settlementsLeft: number;
   citiesLeft: number;
   roadsLeft: number;
-  devCardBoughtThisTurn: boolean;
+  devCardsBoughtThisTurn: DevCardType[];
   devCardPlayedThisTurn: boolean;
   resigned: boolean;
 }
