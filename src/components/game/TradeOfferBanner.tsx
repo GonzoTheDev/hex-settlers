@@ -1,8 +1,11 @@
+import { useEffect, useState, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
 import { ALL_RESOURCES } from '@/engine/types';
 import { Button } from '@/components/ui/button';
 
 const RI: Record<string, string> = { wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
+
+const TRADE_TIMEOUT = 10;
 
 export function TradeOfferBanner() {
   const state = useGameStore(s => s.state);
@@ -11,6 +14,28 @@ export function TradeOfferBanner() {
   const localPlayerId = useGameStore(s => s.localPlayerId);
   const acceptTrade = useGameStore(s => s.acceptTrade);
   const rejectTrade = useGameStore(s => s.rejectTrade);
+  const [secondsLeft, setSecondsLeft] = useState(TRADE_TIMEOUT);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (!tradeOffer) {
+      setSecondsLeft(TRADE_TIMEOUT);
+      if (timerRef.current) clearInterval(timerRef.current);
+      return;
+    }
+    setSecondsLeft(TRADE_TIMEOUT);
+    timerRef.current = setInterval(() => {
+      setSecondsLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current!);
+          rejectTrade();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [tradeOffer, rejectTrade]);
 
   if (!state || !tradeOffer) return null;
 
@@ -18,11 +43,10 @@ export function TradeOfferBanner() {
   const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
   const isProposer = tradeOffer.fromPlayer === pid;
 
-  // In local mode, show to all non-proposer players; in network mode, only show if you're not the proposer
   if (isProposer) {
     return (
       <div className="bg-accent/10 border border-accent/30 rounded-lg p-3">
-        <p className="text-xs text-center text-muted-foreground">⏳ Waiting for someone to accept your trade…</p>
+        <p className="text-xs text-center text-muted-foreground">⏳ Waiting for someone to accept your trade… ({secondsLeft}s)</p>
         <Button variant="ghost" size="sm" onClick={rejectTrade} className="w-full mt-1">Cancel</Button>
       </div>
     );
@@ -31,9 +55,10 @@ export function TradeOfferBanner() {
   const offerItems = ALL_RESOURCES.filter(r => tradeOffer.offer[r] > 0);
   const wantItems = ALL_RESOURCES.filter(r => tradeOffer.want[r] > 0);
 
-  // Check if this player can afford the trade
   const me = state.players[pid];
   const canAccept = ALL_RESOURCES.every(r => me.resources[r] >= tradeOffer.want[r]);
+
+  const progress = (secondsLeft / TRADE_TIMEOUT) * 100;
 
   return (
     <div className="bg-accent/10 border border-accent/30 rounded-lg p-3 space-y-2">
@@ -57,14 +82,16 @@ export function TradeOfferBanner() {
           ))}
         </div>
       </div>
-      <div className="flex gap-2">
-        <Button size="sm" onClick={() => acceptTrade(pid)} disabled={!canAccept} className="flex-1">
-          ✅ Accept
-        </Button>
-        <Button size="sm" variant="outline" onClick={rejectTrade} className="flex-1">
-          ❌ Decline
-        </Button>
+      <div className="w-full h-1.5 bg-secondary/30 rounded-full overflow-hidden">
+        <div
+          className="h-full bg-accent transition-all duration-1000 ease-linear rounded-full"
+          style={{ width: `${progress}%` }}
+        />
       </div>
+      <p className="text-[10px] text-center text-muted-foreground">Expires in {secondsLeft}s</p>
+      <Button size="sm" onClick={() => acceptTrade(pid)} disabled={!canAccept} className="w-full">
+        ✅ Accept
+      </Button>
       {!canAccept && <p className="text-[10px] text-destructive text-center">Not enough resources</p>}
     </div>
   );

@@ -284,6 +284,7 @@ export function getValidCityVertices(state: GameState, playerId: number): string
 }
 
 export function buildRoad(state: GameState, playerId: number, ek: string, free = false): GameState {
+  if (state.players[playerId].roadsLeft <= 0) return state;
   const s = deepClone(state);
   if (!free) s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.road);
   s.edges[ek] = { ...s.edges[ek], road: { player: playerId } };
@@ -361,7 +362,7 @@ export function playRoadBuilding(state: GameState, playerId: number): GameState 
   if (idx === -1) return state;
   s.players[playerId].devCards.splice(idx, 1);
   s.players[playerId].devCardPlayedThisTurn = true;
-  s.roadBuildingLeft = 2;
+  s.roadBuildingLeft = Math.min(2, s.players[playerId].roadsLeft);
   s.log = [...s.log, `${s.players[playerId].name} played Road Building`];
   return s;
 }
