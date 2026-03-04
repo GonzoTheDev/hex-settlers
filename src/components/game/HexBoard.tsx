@@ -51,7 +51,7 @@ export function HexBoard() {
   const startDrag = useCallback((x: number, y: number) => { dragging.current = true; last.current = { x, y }; }, []);
   const moveDrag = useCallback((x: number, y: number) => {
     if (!dragging.current) return;
-    setPan(p => clampPan({ x: p.x + (x - last.current.x) / zoom, y: p.y + (y - last.current.y) / zoom }, zoom));
+    setPan(p => clampPan({ x: p.x - (x - last.current.x) / zoom, y: p.y - (y - last.current.y) / zoom }, zoom));
     last.current = { x, y };
   }, [zoom, clampPan]);
   const endDrag = useCallback(() => { dragging.current = false; }, []);
@@ -68,12 +68,12 @@ export function HexBoard() {
   const size = state.hexSize;
 
   // Compute a large enough background rect that covers viewport at any pan/zoom
-  const bgSize = 2000;
+  const bgSize = 4000;
 
   return (
     <div className="relative w-full h-full">
       <svg
-        className="w-full h-full rounded-lg cursor-grab active:cursor-grabbing select-none"
+        className="w-full h-full cursor-grab active:cursor-grabbing select-none"
         viewBox="-300 -270 600 540"
         onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}
         onTouchStart={onTS} onTouchMove={onTM} onTouchEnd={onTE}
@@ -116,7 +116,7 @@ export function HexBoard() {
           <animate attributeName="r" values="50;65;50" dur="7s" repeatCount="indefinite" />
           <animate attributeName="cy" values="60;40;60" dur="9s" repeatCount="indefinite" />
         </circle>
-        <g transform={`translate(${pan.x},${pan.y}) scale(${zoom})`}>
+        <g transform={`translate(${-pan.x},${-pan.y}) scale(${zoom})`}>
           {/* Hexes */}
           {state.hexes.map(hex => {
             const hk = `${hex.q},${hex.r}`;
@@ -165,8 +165,8 @@ export function HexBoard() {
               const mx = (v1.x + v2.x) / 2;
               const my = (v1.y + v2.y) / 2;
               const dist = Math.sqrt(mx * mx + my * my) || 1;
-              const lx = mx + (mx / dist) * 18;
-              const ly = my + (my / dist) * 18;
+              const lx = mx + (mx / dist) * 32;
+              const ly = my + (my / dist) * 32;
               return (
                 <g key={`port-${i}`}>
                   <line x1={v1.x} y1={v1.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5} strokeDasharray="3,2" opacity={0.5} />

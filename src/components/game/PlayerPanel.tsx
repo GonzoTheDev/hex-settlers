@@ -35,28 +35,28 @@ export function PlayerPanel() {
           <div key={p.id} className={cn("rounded-lg border p-3 transition-all", active ? "ring-2 ring-accent bg-card shadow-md" : "bg-card/50")}>
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <div className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: p.color }} />
+                <div className="w-4 h-4 rounded-full" style={{ backgroundColor: p.color }} />
                 <span className="font-bold text-sm text-card-foreground">{p.name}</span>
                 {isMe && !isLocal && <span className="text-xs text-muted-foreground">(you)</span>}
-                {active && <span className="text-xs text-accent font-semibold">◀</span>}
+                {active && <span className="text-sm text-accent font-semibold">◀</span>}
               </div>
-              <span className="font-bold text-card-foreground">{vp} VP</span>
+              <span className="font-bold text-lg text-card-foreground">{vp} VP</span>
             </div>
 
             {isMe ? (
               <>
-                <div className="grid grid-cols-5 gap-1 text-xs">
+                <div className="grid grid-cols-5 gap-1.5 text-sm">
                   {ALL_RESOURCES.map(r => (
-                    <div key={r} className="text-center bg-secondary/50 rounded px-1 py-0.5">
-                      <div>{RES_ICON[r]}</div>
-                      <div className="font-mono font-bold text-secondary-foreground">{p.resources[r]}</div>
+                    <div key={r} className="text-center bg-secondary/50 rounded px-1.5 py-1">
+                      <div className="text-lg leading-tight">{RES_ICON[r]}</div>
+                      <div className="font-mono font-bold text-secondary-foreground text-base">{p.resources[r]}</div>
                     </div>
                   ))}
                 </div>
                 {p.devCards.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs text-muted-foreground mb-1">Dev Cards:</p>
-                    <div className="flex gap-1 flex-wrap">
+                    <div className="flex gap-1.5 flex-wrap">
                       {p.devCards.map((card, i) => (
                         <DevCardChip key={`${card}-${i}`} card={card} />
                       ))}
@@ -65,17 +65,17 @@ export function PlayerPanel() {
                 )}
               </>
             ) : (
-              <div className="flex gap-2 text-xs text-muted-foreground">
+              <div className="flex gap-3 text-sm text-muted-foreground">
                 <span>🃏 {totalCards} cards</span>
                 <span>📜 {p.devCards.length} dev</span>
               </div>
             )}
 
-            <div className="flex gap-1 mt-1.5 flex-wrap text-xs text-muted-foreground">
-              {p.hasLongestRoad && <span className="bg-accent/20 text-accent-foreground px-1 rounded">🛤 Longest</span>}
-              {p.hasLargestArmy && <span className="bg-accent/20 text-accent-foreground px-1 rounded">⚔️ Largest</span>}
-              <span title="Knights played">⚔️{p.knightsPlayed}</span>
-              <span title="Longest road length">🛤{p.longestRoadLength}</span>
+            <div className="flex gap-2 mt-2 flex-wrap text-sm text-muted-foreground">
+              {p.hasLongestRoad && <span className="bg-accent/20 text-accent-foreground px-1.5 rounded text-xs">🛤 Longest</span>}
+              {p.hasLargestArmy && <span className="bg-accent/20 text-accent-foreground px-1.5 rounded text-xs">⚔️ Largest</span>}
+              <span title="Knights played">⚔️ {p.knightsPlayed}</span>
+              <span title="Longest road length">🛤 {p.longestRoadLength}</span>
               <span title="Roads left">🛤×{p.roadsLeft}</span>
               <span title="Settlements left">🏠×{p.settlementsLeft}</span>
               <span title="Cities left">🏰×{p.citiesLeft}</span>
@@ -92,7 +92,7 @@ function DevCardChip({ card }: { card: DevCardType }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="bg-secondary/70 hover:bg-secondary border border-border rounded px-1.5 py-0.5 text-xs cursor-pointer transition-colors">
+        <button className="bg-secondary/70 hover:bg-secondary border border-border rounded px-2 py-1 text-base cursor-pointer transition-colors">
           {info.icon}
         </button>
       </PopoverTrigger>

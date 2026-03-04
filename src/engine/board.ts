@@ -89,12 +89,18 @@ export function generateHexes(mapSize: MapSize = 'standard'): HexTile[] {
   const numbers = shuffle(config.numbers);
   let numIdx = 0;
 
-  return positions.map((pos, i) => ({
-    q: pos.q, r: pos.r,
-    terrain: terrains[i],
-    number: terrains[i] === 'desert' ? null : numbers[numIdx++],
-    hasRobber: terrains[i] === 'desert',
-  }));
+  let firstDesertFound = false;
+  return positions.map((pos, i) => {
+    const isDesert = terrains[i] === 'desert';
+    const hasRobber = isDesert && !firstDesertFound;
+    if (isDesert && !firstDesertFound) firstDesertFound = true;
+    return {
+      q: pos.q, r: pos.r,
+      terrain: terrains[i],
+      number: isDesert ? null : numbers[numIdx++],
+      hasRobber,
+    };
+  });
 }
 
 export function buildTopology(hexes: HexTile[], size: number) {

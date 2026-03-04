@@ -35,7 +35,7 @@ const Game = () => {
 
   return (
     <div className="h-screen flex flex-col lg:flex-row bg-background overflow-hidden">
-      <div className="flex-1 min-h-0 p-2 relative">
+      <div className="flex-1 min-h-0 relative">
         <BuildCostsCard />
         <HexBoard />
       </div>
