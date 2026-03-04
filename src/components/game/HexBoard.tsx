@@ -1,7 +1,6 @@
 import React, { useCallback, useState, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
 import { hexCenter, hexPolygonPoints } from '@/engine/board';
-import { PLAYER_COLORS } from '@/engine/types';
 import { playBuild } from '@/lib/sounds';
 
 const TERRAIN_COLORS: Record<string, string> = {
@@ -26,6 +25,10 @@ export function HexBoard() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragging = useRef(false);
   const last = useRef({ x: 0, y: 0 });
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  // Robber drag state
+  const [robberDrag, setRobberDrag] = useState<{ fromHex: string; cx: number; cy: number } | null>(null);
 
   const isVertexMode = ['setup_settlement', 'place_settlement', 'place_city'].includes(mode);
   const isEdgeMode = ['setup_road', 'place_road', 'road_building'].includes(mode);
@@ -39,6 +42,26 @@ export function HexBoard() {
     };
   }, []);
 
+  // Convert screen coords to SVG viewBox coords
+  const screenToSvg = useCallback((clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, y: 0 };
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return { x: 0, y: 0 };
+    return {
+      x: (clientX - ctm.e) / ctm.a,
+      y: (clientY - ctm.f) / ctm.d,
+    };
+  }, []);
+
+  // Convert SVG viewBox coords to content coords (inside the transform group)
+  const svgToContent = useCallback((svgX: number, svgY: number) => {
+    return {
+      x: (svgX + pan.x) / zoom,
+      y: (svgY + pan.y) / zoom,
+    };
+  }, [pan, zoom]);
+
   const onWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
     setZoom(z => {
@@ -49,30 +72,72 @@ export function HexBoard() {
   }, [clampPan]);
 
   const startDrag = useCallback((x: number, y: number) => { dragging.current = true; last.current = { x, y }; }, []);
-  const moveDrag = useCallback((x: number, y: number) => {
+
+  const moveDrag = useCallback((clientX: number, clientY: number) => {
+    // Handle robber drag
+    if (robberDrag) {
+      const svgPos = screenToSvg(clientX, clientY);
+      const content = svgToContent(svgPos.x, svgPos.y);
+      setRobberDrag(prev => prev ? { ...prev, cx: content.x, cy: content.y } : null);
+      return;
+    }
     if (!dragging.current) return;
-    setPan(p => clampPan({ x: p.x - (x - last.current.x) / zoom, y: p.y - (y - last.current.y) / zoom }, zoom));
-    last.current = { x, y };
-  }, [zoom, clampPan]);
-  const endDrag = useCallback(() => { dragging.current = false; }, []);
+    const curr = screenToSvg(clientX, clientY);
+    const prev = screenToSvg(last.current.x, last.current.y);
+    const dx = curr.x - prev.x;
+    const dy = curr.y - prev.y;
+    setPan(p => clampPan({ x: p.x - dx, y: p.y - dy }, zoom));
+    last.current = { x: clientX, y: clientY };
+  }, [zoom, clampPan, screenToSvg, svgToContent, robberDrag]);
+
+  const endDrag = useCallback((clientX?: number, clientY?: number) => {
+    if (robberDrag && state) {
+      // Find nearest hex to drop position
+      const size = state.hexSize;
+      let nearest = '';
+      let minDist = Infinity;
+      for (const hex of state.hexes) {
+        const c = hexCenter(hex.q, hex.r, size);
+        const d = Math.hypot(c.x - robberDrag.cx, c.y - robberDrag.cy);
+        if (d < minDist && !hex.hasRobber) { minDist = d; nearest = `${hex.q},${hex.r}`; }
+      }
+      if (nearest && nearest !== robberDrag.fromHex) {
+        onHexClick(nearest, robberDrag.fromHex);
+      }
+      setRobberDrag(null);
+      return;
+    }
+    dragging.current = false;
+  }, [robberDrag, state, onHexClick]);
+
+  const handleRobberDown = useCallback((e: React.MouseEvent | React.TouchEvent, hexKey: string) => {
+    e.stopPropagation();
+    const clientX = 'touches' in e ? e.touches[0].clientX : (e as React.MouseEvent).clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : (e as React.MouseEvent).clientY;
+    const svgPos = screenToSvg(clientX, clientY);
+    const content = svgToContent(svgPos.x, svgPos.y);
+    setRobberDrag({ fromHex: hexKey, cx: content.x, cy: content.y });
+  }, [screenToSvg, svgToContent]);
 
   const onMD = useCallback((e: React.MouseEvent) => startDrag(e.clientX, e.clientY), [startDrag]);
   const onMM = useCallback((e: React.MouseEvent) => moveDrag(e.clientX, e.clientY), [moveDrag]);
-  const onMU = endDrag;
+  const onMU = useCallback((e: React.MouseEvent) => endDrag(e.clientX, e.clientY), [endDrag]);
   const onTS = useCallback((e: React.TouchEvent) => { if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY); }, [startDrag]);
   const onTM = useCallback((e: React.TouchEvent) => { if (e.touches.length === 1) { e.preventDefault(); moveDrag(e.touches[0].clientX, e.touches[0].clientY); } }, [moveDrag]);
-  const onTE = endDrag;
+  const onTE = useCallback((e: React.TouchEvent) => {
+    const t = e.changedTouches[0];
+    endDrag(t?.clientX, t?.clientY);
+  }, [endDrag]);
   const resetView = useCallback(() => { setZoom(1); setPan({ x: 0, y: 0 }); }, []);
 
   if (!state) return null;
   const size = state.hexSize;
-
-  // Compute a large enough background rect that covers viewport at any pan/zoom
   const bgSize = 4000;
 
   return (
     <div className="relative w-full h-full">
       <svg
+        ref={svgRef}
         className="w-full h-full cursor-grab active:cursor-grabbing select-none"
         viewBox="-300 -270 600 540"
         onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}
@@ -103,11 +168,9 @@ export function HexBoard() {
             <animateTransform attributeName="patternTransform" type="translate" values="0 0;-40 0;-80 0" dur="10s" repeatCount="indefinite" />
           </pattern>
         </defs>
-        {/* Ocean background – large enough to fill viewport at any zoom/pan */}
         <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#ocean-gradient)" />
         <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#wave-lines)" />
         <rect x={-bgSize / 2} y={-bgSize / 2} width={bgSize} height={bgSize} fill="url(#wave-lines2)" />
-        {/* Caustic light spots */}
         <circle cx="-120" cy="-80" r="60" fill="hsla(190,60%,65%,0.06)">
           <animate attributeName="r" values="60;75;60" dur="6s" repeatCount="indefinite" />
           <animate attributeName="cx" values="-120;-100;-120" dur="8s" repeatCount="indefinite" />
@@ -122,11 +185,9 @@ export function HexBoard() {
             const hk = `${hex.q},${hex.r}`;
             const c = hexCenter(hex.q, hex.r, size);
             return (
-              <g key={hk} onClick={() => isHexMode && hk !== state.robberHex && onHexClick(hk)}
-                className={isHexMode && hk !== state.robberHex ? 'cursor-pointer' : ''}>
+              <g key={hk}>
                 <polygon points={hexPolygonPoints(hex.q, hex.r, size)}
-                  fill={TERRAIN_COLORS[hex.terrain]} stroke="#5c4a32" strokeWidth={2}
-                  opacity={isHexMode && hk !== state.robberHex ? 0.85 : 1} />
+                  fill={TERRAIN_COLORS[hex.terrain]} stroke="#5c4a32" strokeWidth={2} />
                 <text x={c.x} y={c.y - 10} textAnchor="middle" fontSize={18}>{TERRAIN_EMOJI[hex.terrain]}</text>
                 {hex.number && (
                   <>
@@ -138,7 +199,19 @@ export function HexBoard() {
                     </text>
                   </>
                 )}
-                {hex.hasRobber && <text x={c.x + 18} y={c.y - 8} textAnchor="middle" fontSize={20}>🦹</text>}
+                {hex.hasRobber && (
+                  <text
+                    x={c.x + 18} y={c.y - 8}
+                    textAnchor="middle" fontSize={20}
+                    className={isHexMode ? 'cursor-grab active:cursor-grabbing' : ''}
+                    onMouseDown={isHexMode ? (e) => handleRobberDown(e, hk) : undefined}
+                    onTouchStart={isHexMode ? (e) => handleRobberDown(e, hk) : undefined}
+                    opacity={robberDrag?.fromHex === hk ? 0.3 : 1}
+                    style={isHexMode ? { pointerEvents: 'all' } : undefined}
+                  >
+                    🦹
+                  </text>
+                )}
               </g>
             );
           })}
@@ -221,6 +294,13 @@ export function HexBoard() {
                 className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onVertexClick(vk); }} />
             );
           })}
+
+          {/* Ghost robber during drag */}
+          {robberDrag && (
+            <text x={robberDrag.cx} y={robberDrag.cy} textAnchor="middle" fontSize={24} opacity={0.7} style={{ pointerEvents: 'none' }}>
+              🦹
+            </text>
+          )}
         </g>
       </svg>
       {(zoom !== 1 || pan.x !== 0 || pan.y !== 0) && (

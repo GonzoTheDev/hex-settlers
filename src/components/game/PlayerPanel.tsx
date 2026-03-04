@@ -48,8 +48,8 @@ export function PlayerPanel() {
                 <div className="grid grid-cols-5 gap-1.5 text-sm">
                   {ALL_RESOURCES.map(r => (
                     <div key={r} className="text-center bg-secondary/50 rounded px-1.5 py-1">
-                      <div className="text-lg leading-tight">{RES_ICON[r]}</div>
-                      <div className="font-mono font-bold text-secondary-foreground text-base">{p.resources[r]}</div>
+                      <div className="text-xl leading-tight">{RES_ICON[r]}</div>
+                      <div className="font-mono font-bold text-secondary-foreground text-lg">{p.resources[r]}</div>
                     </div>
                   ))}
                 </div>
@@ -71,14 +71,15 @@ export function PlayerPanel() {
               </div>
             )}
 
-            <div className="flex gap-2 mt-2 flex-wrap text-sm text-muted-foreground">
-              {p.hasLongestRoad && <span className="bg-accent/20 text-accent-foreground px-1.5 rounded text-xs">🛤 Longest</span>}
-              {p.hasLargestArmy && <span className="bg-accent/20 text-accent-foreground px-1.5 rounded text-xs">⚔️ Largest</span>}
-              <span title="Knights played">⚔️ {p.knightsPlayed}</span>
-              <span title="Longest road length">🛤 {p.longestRoadLength}</span>
-              <span title="Roads left">🛤×{p.roadsLeft}</span>
-              <span title="Settlements left">🏠×{p.settlementsLeft}</span>
-              <span title="Cities left">🏰×{p.citiesLeft}</span>
+            {/* Stats grid */}
+            <div className="grid grid-cols-3 gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground">
+              {p.hasLongestRoad && <span className="bg-accent/20 text-accent-foreground px-1.5 rounded col-span-3">🛤 Longest Road</span>}
+              {p.hasLargestArmy && <span className="bg-accent/20 text-accent-foreground px-1.5 rounded col-span-3">⚔️ Largest Army</span>}
+              <span title="Knights played">⚔️ {p.knightsPlayed} knights</span>
+              <span title="Longest road chain">📏 {p.longestRoadLength} road</span>
+              <span title="Roads remaining">🛣️ {p.roadsLeft} roads left</span>
+              <span title="Settlements remaining">🏠 {p.settlementsLeft} settl.</span>
+              <span title="Cities remaining">🏰 {p.citiesLeft} cities</span>
             </div>
           </div>
         );
@@ -92,7 +93,7 @@ function DevCardChip({ card }: { card: DevCardType }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="bg-secondary/70 hover:bg-secondary border border-border rounded px-2 py-1 text-base cursor-pointer transition-colors">
+        <button className="bg-secondary/70 hover:bg-secondary border border-border rounded px-2 py-1.5 text-lg cursor-pointer transition-colors">
           {info.icon}
         </button>
       </PopoverTrigger>

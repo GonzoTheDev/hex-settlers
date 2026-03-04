@@ -182,11 +182,11 @@ function distributeResources(state: GameState, roll: number) {
   const gains: Record<number, Record<string, number>> = {};
   for (const hex of state.hexes) {
     if (hex.number !== roll) continue;
-    const hk = `${hex.q},${hex.r}`;
-    if (hk === state.robberHex) continue;
+    if (hex.hasRobber) continue;
     const res = TERRAIN_RESOURCE[hex.terrain];
     if (!res) continue;
     for (const v of Object.values(state.vertices)) {
+      const hk = `${hex.q},${hex.r}`;
       if (!v.building || !v.adjacentHexKeys.includes(hk)) continue;
       const amt = v.building.type === 'city' ? 2 : 1;
       state.players[v.building.player].resources[res] += amt;
@@ -218,16 +218,31 @@ export function discardHalf(state: GameState, playerId: number, cards: Record<Re
   return s;
 }
 
-export function moveRobber(state: GameState, hexKey: string): GameState {
-  if (hexKey === state.robberHex) return state;
+export function moveRobber(state: GameState, hexKey: string, fromHexKey?: string): GameState {
   const s = deepClone(state);
-  const oldHex = s.hexes.find(h => `${h.q},${h.r}` === s.robberHex);
-  if (oldHex) oldHex.hasRobber = false;
+
+  // Clear robber from source hex
+  if (fromHexKey) {
+    const oldHex = s.hexes.find(h => `${h.q},${h.r}` === fromHexKey);
+    if (oldHex) oldHex.hasRobber = false;
+  } else {
+    // Legacy fallback: clear from robberHex
+    const oldHex = s.hexes.find(h => `${h.q},${h.r}` === s.robberHex);
+    if (oldHex) oldHex.hasRobber = false;
+  }
+
   const newHex = s.hexes.find(h => `${h.q},${h.r}` === hexKey);
   if (!newHex) return state;
+  if (newHex.hasRobber) return state;
   newHex.hasRobber = true;
   s.robberHex = hexKey;
   s.log = [...s.log, `${s.players[s.currentPlayer].name} moved the bandit`];
+
+  // If moved to desert, player gets a free resource choice
+  if (newHex.terrain === 'desert') {
+    s.phase = 'robber_desert_reward';
+    return s;
+  }
 
   const targets = new Set<number>();
   for (const v of Object.values(s.vertices)) {
@@ -238,6 +253,14 @@ export function moveRobber(state: GameState, hexKey: string): GameState {
   if (targets.size === 0) { s.phase = 'main'; }
   else if (targets.size === 1) { stealFrom(s, [...targets][0]); s.phase = 'main'; }
   else { s.stealTargets = [...targets]; s.phase = 'robber_steal'; }
+  return s;
+}
+
+export function claimDesertReward(state: GameState, playerId: number, resource: ResourceType): GameState {
+  const s = deepClone(state);
+  s.players[playerId].resources[resource]++;
+  s.log = [...s.log, `${s.players[playerId].name} claimed 1 ${resource} from the bank`];
+  s.phase = 'main';
   return s;
 }
 

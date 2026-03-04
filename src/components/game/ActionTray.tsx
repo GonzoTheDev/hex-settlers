@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
-import { BUILD_COSTS, canAfford } from '@/engine/types';
+import { BUILD_COSTS, canAfford, ALL_RESOURCES } from '@/engine/types';
 import { Button } from '@/components/ui/button';
 import { TradeDialog } from './TradeDialog';
 import { PlayerTradeDialog } from './PlayerTradeDialog';
@@ -10,12 +10,14 @@ import { TradeOfferBanner } from './TradeOfferBanner';
 import { TurnTimer } from './TurnTimer';
 import { playBell, playDiceRoll, playBuild, playWin } from '@/lib/sounds';
 
+const RES_ICON: Record<string, string> = { wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
+
 export function ActionTray() {
   const state = useGameStore(s => s.state);
   const mode = useGameStore(s => s.mode);
   const networkMode = useGameStore(s => s.networkMode);
   const localPlayerId = useGameStore(s => s.localPlayerId);
-  const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget, resign } = useGameStore();
+  const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget, resign, claimDesertReward } = useGameStore();
   const [showBankTrade, setShowBankTrade] = useState(false);
   const [showPlayerTrade, setShowPlayerTrade] = useState(false);
   const [showDev, setShowDev] = useState(false);
@@ -52,8 +54,9 @@ export function ActionTray() {
           {isSetup && 'Setup — Place settlement & road'}
           {state.phase === 'roll' && (isMyTurn ? 'Roll the dice!' : `Waiting for ${p.name}…`)}
           {state.phase === 'robber_discard' && 'Discard excess cards'}
-          {state.phase === 'robber_move' && (isMyTurn ? 'Move the bandit to a hex!' : `${p.name} is moving the bandit…`)}
+          {state.phase === 'robber_move' && (isMyTurn ? 'Drag a bandit to a new hex!' : `${p.name} is moving the bandit…`)}
           {state.phase === 'robber_steal' && (isMyTurn ? 'Choose who to steal from' : `${p.name} is stealing…`)}
+          {state.phase === 'robber_desert_reward' && (isMyTurn ? '🏜️ Choose a free resource!' : `${p.name} is choosing a reward…`)}
           {isMain && (isMyTurn
             ? (mode === 'road_building' ? `Place roads (${state.roadBuildingLeft} left)` : 'Trade, build, or end turn')
             : `Waiting for ${p.name}…`)}
@@ -71,6 +74,20 @@ export function ActionTray() {
         </div>
       )}
 
+      {/* Desert reward resource picker */}
+      {state.phase === 'robber_desert_reward' && isMyTurn && (
+        <div className="space-y-2">
+          <p className="text-sm text-center text-card-foreground">🏜️ Bandit moved to desert! Pick a free resource:</p>
+          <div className="grid grid-cols-5 gap-1">
+            {ALL_RESOURCES.map(r => (
+              <Button key={r} variant="outline" size="sm" onClick={() => claimDesertReward(r)} className="text-lg">
+                {RES_ICON[r]}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {isMyTurn && (
         <div className="grid grid-cols-2 gap-2">
           {state.phase === 'roll' && <Button onClick={() => { playDiceRoll(); rollDice(); }} className="col-span-2">🎲 Roll Dice</Button>}
@@ -81,7 +98,7 @@ export function ActionTray() {
                 disabled={!canAfford(myPlayer.resources, BUILD_COSTS.road) || myPlayer.roadsLeft === 0}>🛤 Road</Button>
               <Button variant="outline" size="sm" onClick={enterBuildSettlement}
                 disabled={!canAfford(myPlayer.resources, BUILD_COSTS.settlement) || myPlayer.settlementsLeft === 0}
-                title={`Settlements left: ${myPlayer.settlementsLeft} | W:${myPlayer.resources.wood} B:${myPlayer.resources.brick} Wh:${myPlayer.resources.wheat} S:${myPlayer.resources.sheep}`}>🏠 Settlement</Button>
+                title={`Settlements left: ${myPlayer.settlementsLeft}`}>🏠 Settlement</Button>
               <Button variant="outline" size="sm" onClick={enterBuildCity}
                 disabled={!canAfford(myPlayer.resources, BUILD_COSTS.city) || myPlayer.citiesLeft === 0}>🏰 City</Button>
               <Button variant="outline" size="sm" onClick={buyDevCard}

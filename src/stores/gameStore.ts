@@ -38,7 +38,8 @@ interface GameStore {
   setMapSize: (size: MapSize) => void;
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
-  onHexClick: (key: string) => void;
+  onHexClick: (key: string, fromHexKey?: string) => void;
+  claimDesertReward: (resource: ResourceType) => void;
   rollDice: () => void;
   endTurn: () => void;
   enterBuildRoad: () => void;
@@ -111,7 +112,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
       case 'playMonopoly': ns = Engine.playMonopoly(state, pid, intent.resource); break;
       case 'bankTrade': ns = Engine.bankTrade(state, pid, intent.give, intent.recv); break;
       case 'endTurn': if (state.currentPlayer === pid) ns = Engine.endTurn(state); break;
-      case 'moveRobber': ns = Engine.moveRobber(state, intent.hexKey); break;
+      case 'moveRobber': ns = Engine.moveRobber(state, intent.hexKey, intent.fromHexKey); break;
+      case 'claimDesertReward': ns = Engine.claimDesertReward(state, pid, intent.resource); break;
       case 'submitDiscard': ns = Engine.discardHalf(state, pid, intent.cards); break;
       case 'selectStealTarget': ns = Engine.stealFromPlayer(state, intent.targetId); break;
       case 'resign': ns = Engine.resignPlayer(state, pid); break;
@@ -348,17 +350,38 @@ export const useGameStore = create<GameStore>()((set, get) => {
       }
     },
 
-    onHexClick: (key) => {
+    onHexClick: (key, fromHexKey?) => {
       const { state, mode, networkMode, session, localPlayerId } = get();
-      if (!state || mode !== 'move_robber' || key === state.robberHex) return;
+      if (!state || mode !== 'move_robber') return;
+
+      // Determine source robber hex
+      const from = fromHexKey ?? state.hexes.filter(h => h.hasRobber).map(h => `${h.q},${h.r}`)[0];
+      if (!from || from === key) return;
+      const targetHex = state.hexes.find(h => `${h.q},${h.r}` === key);
+      if (!targetHex || targetHex.hasRobber) return;
 
       if (networkMode === 'client') {
-        session?.send('intent', { action: 'moveRobber', hexKey: key, playerId: localPlayerId });
+        session?.send('intent', { action: 'moveRobber', hexKey: key, fromHexKey: from, playerId: localPlayerId });
         set({ mode: 'none' });
         return;
       }
 
-      set({ state: Engine.moveRobber(state, key), mode: 'none', validTargets: [] });
+      const ns = Engine.moveRobber(state, key, from);
+      const dm = deriveMode(ns, get().localPlayerId);
+      set({ state: ns, ...dm });
+      broadcast();
+    },
+
+    claimDesertReward: (resource) => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state || state.phase !== 'robber_desert_reward') return;
+      if (networkMode === 'client') {
+        session?.send('intent', { action: 'claimDesertReward', playerId: localPlayerId, resource });
+        return;
+      }
+      const ns = Engine.claimDesertReward(state, state.currentPlayer, resource);
+      const dm = deriveMode(ns, get().localPlayerId);
+      set({ state: ns, ...dm });
       broadcast();
     },
 
