@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGameStore } from '@/stores/gameStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PLAYER_COLORS } from '@/engine/types';
 import type { MapSize } from '@/engine/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { toast } from 'sonner';
 
 const AVAILABLE_COLORS = [
   '#dc2626', '#2563eb', '#16a34a', '#ea580c',
@@ -49,18 +50,24 @@ function ColorPicker({ selected, taken, onChange }: { selected: string; taken: s
 }
 
 const Lobby = () => {
-  const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
-  const [localColors, setLocalColors] = useState([...PLAYER_COLORS]);
-  const [count, setCount] = useState(3);
+  const [searchParams] = useSearchParams();
+  const initialCode = searchParams.get('code') || '';
+  
   const [hostName, setHostName] = useState('');
-  const [joinCode, setJoinCode] = useState('');
+  const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [joinName, setJoinName] = useState('');
   const [connecting, setConnecting] = useState(false);
-  const [localTimer, setLocalTimer] = useState<number | null>(null);
-  const [localMapSize, setLocalMapSize] = useState<MapSize>('standard');
 
   const store = useGameStore();
   const navigate = useNavigate();
+
+  // Show lobby errors as toasts
+  useEffect(() => {
+    if (store.lobbyError) {
+      toast.error(store.lobbyError);
+      setConnecting(false);
+    }
+  }, [store.lobbyError]);
 
   useEffect(() => {
     if (store.state) {
@@ -68,12 +75,8 @@ const Lobby = () => {
     }
   }, [store.state, navigate]);
 
-  const handleLocalStart = () => {
-    const n = names.slice(0, count).filter(n => n.trim());
-    if (n.length < 2) return;
-    store.startGame(n, localColors.slice(0, count), localTimer, localMapSize);
-    navigate('/game');
-  };
+  // Auto-switch to join tab if code in URL
+  const defaultTab = initialCode ? 'join' : 'create';
 
   const handleCreate = async () => {
     if (!hostName.trim()) return;
@@ -86,7 +89,7 @@ const Lobby = () => {
     if (!joinCode.trim() || !joinName.trim()) return;
     setConnecting(true);
     try { await store.joinRoom(joinCode.trim().toUpperCase(), joinName.trim()); }
-    finally { setConnecting(false); }
+    catch { setConnecting(false); }
   };
 
   const handleNetworkStart = () => {
@@ -94,8 +97,16 @@ const Lobby = () => {
     navigate('/game');
   };
 
-  const takenLocalColors = localColors.slice(0, count);
   const takenLobbyColors = store.lobbyPlayers.map(p => p.color);
+
+  const lobbyLink = store.roomCode
+    ? `${window.location.origin}/lobby?code=${store.roomCode}`
+    : '';
+
+  const copyLobbyLink = () => {
+    navigator.clipboard.writeText(lobbyLink);
+    toast.success('Lobby link copied!');
+  };
 
   // Lobby view (waiting room)
   if (store.roomCode && !store.state) {
@@ -115,7 +126,10 @@ const Lobby = () => {
             <div>
               <p className="text-sm text-muted-foreground mb-1">Room Code</p>
               <p className="text-4xl font-mono font-black tracking-[0.3em] text-accent">{store.roomCode}</p>
-              <p className="text-xs text-muted-foreground mt-1">Share this code with other players</p>
+              <p className="text-xs text-muted-foreground mt-1">Share this code or link with other players</p>
+              <Button variant="outline" size="sm" className="mt-2" onClick={copyLobbyLink}>
+                📋 Copy Invite Link
+              </Button>
             </div>
 
             <div className="space-y-2">
@@ -225,7 +239,7 @@ const Lobby = () => {
           <p className="text-white/70">A strategy board game of trade &amp; expansion</p>
         </header>
 
-        <Tabs defaultValue="create" className="bg-card/95 backdrop-blur-sm rounded-xl border shadow-lg overflow-hidden">
+        <Tabs defaultValue={defaultTab} className="bg-card/95 backdrop-blur-sm rounded-xl border shadow-lg overflow-hidden">
           <TabsList className="w-full grid grid-cols-2 rounded-none">
             <TabsTrigger value="create">🌐 Create</TabsTrigger>
             <TabsTrigger value="join">🔗 Join</TabsTrigger>

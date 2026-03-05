@@ -51,6 +51,33 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
   };
 }
 
+function rollForTurnOrder(state: GameState) {
+  // Roll 2 dice for each player and determine turn order
+  const rolls = state.players.map((p) => {
+    const d1 = Math.floor(Math.random() * 6) + 1;
+    const d2 = Math.floor(Math.random() * 6) + 1;
+    return { playerId: p.id, d1, d2, total: d1 + d2 };
+  });
+
+  // Sort by total descending, random tiebreaker
+  rolls.sort((a, b) => b.total - a.total || (Math.random() - 0.5));
+
+  // Log rolls
+  for (const r of rolls) {
+    state.log = [...state.log, `🎲 ${state.players[r.playerId].name} rolled ${r.total} (${r.d1}+${r.d2})`];
+  }
+
+  // Reorder players array
+  const newPlayers = rolls.map((r, newIdx) => ({
+    ...state.players[r.playerId],
+    id: newIdx,
+  }));
+  state.players = newPlayers;
+  state.currentPlayer = 0;
+
+  state.log = [...state.log, `📋 Turn order: ${state.players.map(p => p.name).join(' → ')}`];
+}
+
 export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'reroll'): GameState {
   if (state.phase !== 'map_vote') return state;
   const s = deepClone(state);
@@ -73,8 +100,11 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
       s.robberHex = hKey(desertHex.q, desertHex.r);
       s.mapVotes = {};
     } else {
-      s.log = [...s.log, '🗳️ Majority voted to keep the map! Let\'s play!'];
+      s.log = [...s.log, '🗳️ Majority voted to keep the map!'];
       s.mapVoteComplete = true;
+      // Roll dice to determine turn order
+      rollForTurnOrder(s);
+      s.log = [...s.log, "Let's play!"];
       s.phase = 'setup_settlement';
     }
   }
@@ -155,6 +185,7 @@ export function placeSetupRoad(state: GameState, ek: string): GameState {
 }
 
 export function rollDice(state: GameState): GameState {
+  if (state.phase === 'finished') return state;
   const d1 = Math.floor(Math.random() * 6) + 1;
   const d2 = Math.floor(Math.random() * 6) + 1;
   const roll = d1 + d2;
@@ -219,14 +250,13 @@ export function discardHalf(state: GameState, playerId: number, cards: Record<Re
 }
 
 export function moveRobber(state: GameState, hexKey: string, fromHexKey?: string): GameState {
+  if (state.phase === 'finished') return state;
   const s = deepClone(state);
 
-  // Clear robber from source hex
   if (fromHexKey) {
     const oldHex = s.hexes.find(h => `${h.q},${h.r}` === fromHexKey);
     if (oldHex) oldHex.hasRobber = false;
   } else {
-    // Legacy fallback: clear from robberHex
     const oldHex = s.hexes.find(h => `${h.q},${h.r}` === s.robberHex);
     if (oldHex) oldHex.hasRobber = false;
   }
@@ -238,7 +268,6 @@ export function moveRobber(state: GameState, hexKey: string, fromHexKey?: string
   s.robberHex = hexKey;
   s.log = [...s.log, `${s.players[s.currentPlayer].name} moved the bandit`];
 
-  // If moved to desert, player gets a free resource choice
   if (newHex.terrain === 'desert') {
     s.phase = 'robber_desert_reward';
     return s;
@@ -307,6 +336,7 @@ export function getValidCityVertices(state: GameState, playerId: number): string
 }
 
 export function buildRoad(state: GameState, playerId: number, ek: string, free = false): GameState {
+  if (state.phase === 'finished') return state;
   if (state.players[playerId].roadsLeft <= 0) return state;
   const s = deepClone(state);
   if (!free) s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.road);
@@ -320,6 +350,7 @@ export function buildRoad(state: GameState, playerId: number, ek: string, free =
 }
 
 export function buildSettlement(state: GameState, playerId: number, vk: string): GameState {
+  if (state.phase === 'finished') return state;
   const s = deepClone(state);
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.settlement);
   s.vertices[vk] = { ...s.vertices[vk], building: { player: playerId, type: 'settlement' } };
@@ -333,6 +364,7 @@ export function buildSettlement(state: GameState, playerId: number, vk: string):
 }
 
 export function buildCity(state: GameState, playerId: number, vk: string): GameState {
+  if (state.phase === 'finished') return state;
   const s = deepClone(state);
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.city);
   s.vertices[vk] = { ...s.vertices[vk], building: { player: playerId, type: 'city' } };
@@ -344,6 +376,7 @@ export function buildCity(state: GameState, playerId: number, vk: string): GameS
 }
 
 export function buyDevCard(state: GameState, playerId: number): GameState {
+  if (state.phase === 'finished') return state;
   if (state.devCardDeck.length === 0) return state;
   const s = deepClone(state);
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.dev_card);
@@ -366,6 +399,7 @@ function findPlayableCardIndex(player: PlayerState, card: DevCardType): number {
 }
 
 export function playKnight(state: GameState, playerId: number): GameState {
+  if (state.phase === 'finished') return state;
   const s = deepClone(state);
   const idx = findPlayableCardIndex(s.players[playerId], 'knight');
   if (idx === -1) return state;
@@ -380,6 +414,7 @@ export function playKnight(state: GameState, playerId: number): GameState {
 }
 
 export function playRoadBuilding(state: GameState, playerId: number): GameState {
+  if (state.phase === 'finished') return state;
   const s = deepClone(state);
   const idx = findPlayableCardIndex(s.players[playerId], 'road_building');
   if (idx === -1) return state;
@@ -391,6 +426,7 @@ export function playRoadBuilding(state: GameState, playerId: number): GameState 
 }
 
 export function playYearOfPlenty(state: GameState, playerId: number, r1: ResourceType, r2: ResourceType): GameState {
+  if (state.phase === 'finished') return state;
   const s = deepClone(state);
   const idx = findPlayableCardIndex(s.players[playerId], 'year_of_plenty');
   if (idx === -1) return state;
@@ -403,6 +439,7 @@ export function playYearOfPlenty(state: GameState, playerId: number, r1: Resourc
 }
 
 export function playMonopoly(state: GameState, playerId: number, resource: ResourceType): GameState {
+  if (state.phase === 'finished') return state;
   const s = deepClone(state);
   const idx = findPlayableCardIndex(s.players[playerId], 'monopoly');
   if (idx === -1) return state;
@@ -420,6 +457,7 @@ export function playMonopoly(state: GameState, playerId: number, resource: Resou
 }
 
 export function bankTrade(state: GameState, playerId: number, give: ResourceType, get: ResourceType): GameState {
+  if (state.phase === 'finished') return state;
   const player = state.players[playerId];
   let ratio = 4;
   if (player.ports.includes(give)) ratio = 2;
@@ -434,6 +472,7 @@ export function bankTrade(state: GameState, playerId: number, give: ResourceType
 }
 
 export function playerTrade(state: GameState, fromId: number, toId: number, offer: Record<ResourceType, number>, want: Record<ResourceType, number>): GameState | null {
+  if (state.phase === 'finished') return null;
   for (const r of ALL_RESOURCES) {
     if (state.players[fromId].resources[r] < (offer[r] || 0)) return null;
     if (state.players[toId].resources[r] < (want[r] || 0)) return null;
@@ -450,6 +489,7 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
 }
 
 export function endTurn(state: GameState): GameState {
+  if (state.phase === 'finished') return state;
   const s = deepClone(state);
   let next = (s.currentPlayer + 1) % s.players.length;
   while (s.players[next].resigned && next !== s.currentPlayer) {
@@ -503,16 +543,13 @@ function calculateLongestRoad(state: GameState, playerId: number): number {
 }
 
 function updateLongestRoad(state: GameState) {
-  // Recalculate all road lengths
   for (const p of state.players) {
     p.longestRoadLength = calculateLongestRoad(state, p.id);
   }
 
-  // Find current holder
   const currentHolder = state.players.find(p => p.hasLongestRoad);
 
   if (currentHolder) {
-    // Someone already has it — only lose it if another player builds strictly longer
     let challenger = -1, challengerLen = currentHolder.longestRoadLength;
     for (const p of state.players) {
       if (p.id === currentHolder.id) continue;
@@ -521,12 +558,10 @@ function updateLongestRoad(state: GameState) {
     if (challenger !== -1) {
       for (const p of state.players) p.hasLongestRoad = p.id === challenger;
     }
-    // If current holder drops below 5, they lose it (but no one gets it unless they have 5+)
     if (currentHolder.longestRoadLength < 5) {
       currentHolder.hasLongestRoad = false;
     }
   } else {
-    // No one has it yet — first to reach 5+ gets it
     let best = -1, bestLen = 4;
     for (const p of state.players) {
       if (p.longestRoadLength > bestLen) { bestLen = p.longestRoadLength; best = p.id; }
@@ -536,11 +571,28 @@ function updateLongestRoad(state: GameState) {
 }
 
 function updateLargestArmy(state: GameState) {
-  let best = -1, bestCount = 2;
-  for (const p of state.players) {
-    if (p.knightsPlayed > bestCount) { bestCount = p.knightsPlayed; best = p.id; }
+  const currentHolder = state.players.find(p => p.hasLargestArmy);
+
+  if (currentHolder) {
+    // Someone has it — only lose if another player has STRICTLY more knights
+    let challenger = -1, challengerCount = currentHolder.knightsPlayed;
+    for (const p of state.players) {
+      if (p.id === currentHolder.id) continue;
+      if (p.knightsPlayed > challengerCount) { challengerCount = p.knightsPlayed; challenger = p.id; }
+    }
+    if (challenger !== -1) {
+      for (const p of state.players) p.hasLargestArmy = p.id === challenger;
+    }
+  } else {
+    // No one has it — first to reach 3+ gets it
+    let best = -1, bestCount = 2;
+    for (const p of state.players) {
+      if (p.knightsPlayed > bestCount) { bestCount = p.knightsPlayed; best = p.id; }
+    }
+    if (best !== -1) {
+      for (const p of state.players) p.hasLargestArmy = p.id === best;
+    }
   }
-  for (const p of state.players) p.hasLargestArmy = p.id === best;
 }
 
 export function getVictoryPoints(state: GameState, playerId: number): number {

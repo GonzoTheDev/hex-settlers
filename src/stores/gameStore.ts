@@ -27,6 +27,7 @@ interface GameStore {
   tradeOffer: TradeOffer | null;
   turnTimerSeconds: number | null;
   mapSize: MapSize;
+  lobbyError: string | null;
 
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
@@ -67,6 +68,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
   };
 
   const deriveMode = (state: GameState, pid: number): { mode: Mode; validTargets: string[] } => {
+    if (state.phase === 'finished') return { mode: 'none', validTargets: [] };
     if (state.phase === 'map_vote') return { mode: 'none', validTargets: [] };
     if (state.currentPlayer !== pid && state.phase !== 'robber_discard') {
       return { mode: 'none', validTargets: [] };
@@ -86,10 +88,14 @@ export const useGameStore = create<GameStore>()((set, get) => {
     }
   };
 
+  const deriveModeForLocal = (state: GameState): { mode: Mode; validTargets: string[] } => {
+    return deriveMode(state, state.currentPlayer);
+  };
+
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const handleIntent = (intent: any) => {
     const { state } = get();
-    if (!state) return;
+    if (!state || state.phase === 'finished') return;
     const pid = intent.playerId as number;
     let ns: GameState | null = null;
 
@@ -100,8 +106,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
       case 'rollDice':
         if (state.currentPlayer === pid && state.phase === 'roll') ns = Engine.rollDice(state);
         break;
-      case 'placeSetupSettlement': ns = Engine.placeSetupSettlement(state, intent.key); break;
-      case 'placeSetupRoad': ns = Engine.placeSetupRoad(state, intent.key); break;
+      case 'placeSetupSettlement':
+        if (state.currentPlayer === pid) ns = Engine.placeSetupSettlement(state, intent.key);
+        break;
+      case 'placeSetupRoad':
+        if (state.currentPlayer === pid) ns = Engine.placeSetupRoad(state, intent.key);
+        break;
       case 'buildRoad': ns = Engine.buildRoad(state, pid, intent.key, !!intent.free); break;
       case 'buildSettlement': ns = Engine.buildSettlement(state, pid, intent.key); break;
       case 'buildCity': ns = Engine.buildCity(state, pid, intent.key); break;
@@ -156,7 +166,10 @@ export const useGameStore = create<GameStore>()((set, get) => {
         
         if (store.state) {
           const playerIndex = store.state.players.findIndex(p => p.name === data.name);
-          if (playerIndex === -1) return;
+          if (playerIndex === -1) {
+            store.session?.send('join_error', { clientId: data.clientId, error: 'No player with that name in this game' });
+            return;
+          }
           const updatedLobby = store.lobbyPlayers.map((p, i) => 
             i === playerIndex ? { ...p, clientId: data.clientId } : p
           );
@@ -166,6 +179,13 @@ export const useGameStore = create<GameStore>()((set, get) => {
         }
         
         if (existingIndex >= 0) {
+          // Check if this is a reconnect (same clientId) or duplicate name
+          const existing = store.lobbyPlayers[existingIndex];
+          if (existing.clientId && existing.clientId !== data.clientId) {
+            // Different client trying to use same name
+            store.session?.send('join_error', { clientId: data.clientId, error: 'A player with that name is already in the lobby' });
+            return;
+          }
           const players = store.lobbyPlayers.map((p, i) =>
             i === existingIndex ? { ...p, clientId: data.clientId } : p
           );
@@ -175,6 +195,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
         } else {
           if (store.lobbyPlayers.length >= 8) return;
+          // Check if name matches host
+          if (store.lobbyPlayers[0]?.name === data.name) {
+            store.session?.send('join_error', { clientId: data.clientId, error: 'A player with that name is already in the lobby' });
+            return;
+          }
           const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[store.lobbyPlayers.length], clientId: data.clientId }];
           set({ lobbyPlayers: players });
           store.session?.send('lobby_update', players);
@@ -200,6 +225,13 @@ export const useGameStore = create<GameStore>()((set, get) => {
         set({ turnTimerSeconds: data.seconds });
       } else if (type === 'lobby_map_size') {
         set({ mapSize: data.mapSize });
+      } else if (type === 'join_error') {
+        if (data.clientId === store.clientId) {
+          set({ lobbyError: data.error });
+          // Disconnect and reset
+          store.session?.disconnect();
+          set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], clientId: null });
+        }
       } else if (type === 'reconnect') {
         if (data.clientId !== store.clientId) return;
         const state = data.state as GameState;
@@ -224,6 +256,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     roomCode: null, lobbyPlayers: [] as LobbyPlayer[], clientId: null,
     tradeOffer: null, turnTimerSeconds: null as number | null,
     mapSize: 'standard' as MapSize,
+    lobbyError: null,
 
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
@@ -242,7 +275,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     startGame: (names, colors, timerSeconds, mapSize) => {
       const ms = mapSize ?? get().mapSize;
       const state = Engine.createGame(names, colors, timerSeconds, ms);
-      const dm = deriveMode(state, 0);
+      const dm = deriveModeForLocal(state);
       set({ state, ...dm, networkMode: 'local', localPlayerId: 0 });
     },
 
@@ -250,15 +283,33 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const code = generateCode();
       const session = new GameSession(code, handleMessage);
       await session.connect();
-      set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null });
+      set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null });
     },
 
     joinRoom: async (code, playerName) => {
       const cid = crypto.randomUUID();
       const session = new GameSession(code, handleMessage);
       await session.connect();
-      set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid });
+      set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null });
       session.send('join_request', { name: playerName, clientId: cid });
+      
+      // Wait for response - if no lobby_update within 5 seconds, lobby doesn't exist
+      const timeout = setTimeout(() => {
+        const current = get();
+        if (current.networkMode === 'client' && current.lobbyPlayers.length === 0 && current.roomCode === code) {
+          set({ lobbyError: "Lobby doesn't exist" });
+          session.disconnect();
+          set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], clientId: null });
+        }
+      }, 5000);
+      
+      // Store timeout cleanup
+      const unsubscribe = useGameStore.subscribe((state) => {
+        if (state.lobbyPlayers.length > 0 || state.lobbyError) {
+          clearTimeout(timeout);
+          unsubscribe();
+        }
+      });
     },
 
     startNetworkGame: () => {
@@ -272,7 +323,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     leaveRoom: () => {
       get().session?.disconnect();
-      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null });
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null, lobbyError: null });
     },
 
     voteMap: (vote) => {
@@ -284,20 +335,18 @@ export const useGameStore = create<GameStore>()((set, get) => {
         return;
       }
 
-      // local or host
       const pid = networkMode === 'local' ? 
-        // In local mode, find first player who hasn't voted yet
         state.players.find(p => state.mapVotes[p.id] === undefined)?.id ?? 0 
         : localPlayerId;
       const ns = Engine.voteMap(state, pid, vote);
-      const dm = deriveMode(ns, get().localPlayerId);
+      const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       broadcast();
     },
 
     onVertexClick: (key) => {
       const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
-      if (!state || !validTargets.includes(key)) return;
+      if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
 
       if (networkMode === 'client') {
         const action = mode === 'setup_settlement' ? 'placeSetupSettlement' : mode === 'place_settlement' ? 'buildSettlement' : 'buildCity';
@@ -308,7 +357,15 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
       if (mode === 'setup_settlement') {
         const ns = Engine.placeSetupSettlement(state, key);
-        set({ state: ns, mode: 'setup_road', validTargets: Engine.getValidSetupEdges(ns, key) });
+        const dm = networkMode === 'local'
+          ? { mode: 'setup_road' as Mode, validTargets: Engine.getValidSetupEdges(ns, key) }
+          : deriveMode(ns, localPlayerId);
+        // For local, we need setup_road targets regardless of currentPlayer
+        if (networkMode === 'local' && ns.phase === 'setup_road') {
+          set({ state: ns, mode: 'setup_road', validTargets: Engine.getValidSetupEdges(ns, key) });
+        } else {
+          set({ state: ns, ...dm });
+        }
         broadcast();
       } else if (mode === 'place_settlement') {
         set({ state: Engine.buildSettlement(state, state.currentPlayer, key), mode: 'none', validTargets: [] });
@@ -321,7 +378,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     onEdgeClick: (key) => {
       const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
-      if (!state || !validTargets.includes(key)) return;
+      if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
 
       if (networkMode === 'client') {
         const action = mode === 'setup_road' ? 'placeSetupRoad' : 'buildRoad';
@@ -332,10 +389,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
       if (mode === 'setup_road') {
         const ns = Engine.placeSetupRoad(state, key);
-        if (ns.phase === 'setup_settlement') {
-          set({ state: ns, mode: 'setup_settlement', validTargets: Engine.getValidSetupVertices(ns) });
+        if (networkMode === 'local') {
+          const dm = deriveModeForLocal(ns);
+          set({ state: ns, ...dm });
         } else {
-          set({ state: ns, mode: 'none', validTargets: [] });
+          const dm = deriveMode(ns, localPlayerId);
+          set({ state: ns, ...dm });
         }
         broadcast();
       } else if (mode === 'place_road' || mode === 'road_building') {
@@ -352,9 +411,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     onHexClick: (key, fromHexKey?) => {
       const { state, mode, networkMode, session, localPlayerId } = get();
-      if (!state || mode !== 'move_robber') return;
+      if (!state || state.phase === 'finished' || mode !== 'move_robber') return;
 
-      // Determine source robber hex
       const from = fromHexKey ?? state.hexes.filter(h => h.hasRobber).map(h => `${h.q},${h.r}`)[0];
       if (!from || from === key) return;
       const targetHex = state.hexes.find(h => `${h.q},${h.r}` === key);
@@ -367,7 +425,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       }
 
       const ns = Engine.moveRobber(state, key, from);
-      const dm = deriveMode(ns, get().localPlayerId);
+      const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       broadcast();
     },
@@ -380,7 +438,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         return;
       }
       const ns = Engine.claimDesertReward(state, state.currentPlayer, resource);
-      const dm = deriveMode(ns, get().localPlayerId);
+      const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       broadcast();
     },
@@ -398,27 +456,29 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const { state, networkMode, session, localPlayerId } = get();
       if (!state || state.phase !== 'main') return;
       if (networkMode === 'client') { session?.send('intent', { action: 'endTurn', playerId: localPlayerId }); return; }
-      set({ state: Engine.endTurn(state), mode: 'none', validTargets: [], tradeOffer: null });
+      const ns = Engine.endTurn(state);
+      const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
+      set({ state: ns, ...dm, tradeOffer: null });
       broadcast();
     },
 
     enterBuildRoad: () => {
       const { state, networkMode, localPlayerId } = get();
-      if (!state) return;
+      if (!state || state.phase === 'finished') return;
       const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
       set({ mode: 'place_road', validTargets: Engine.getValidRoadEdges(state, pid) });
     },
 
     enterBuildSettlement: () => {
       const { state, networkMode, localPlayerId } = get();
-      if (!state) return;
+      if (!state || state.phase === 'finished') return;
       const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
       set({ mode: 'place_settlement', validTargets: Engine.getValidSettlementVertices(state, pid) });
     },
 
     enterBuildCity: () => {
       const { state, networkMode, localPlayerId } = get();
-      if (!state) return;
+      if (!state || state.phase === 'finished') return;
       const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
       set({ mode: 'place_city', validTargets: Engine.getValidCityVertices(state, pid) });
     },
@@ -427,7 +487,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     buyDevCard: () => {
       const { state, networkMode, session, localPlayerId } = get();
-      if (!state) return;
+      if (!state || state.phase === 'finished') return;
       if (networkMode === 'client') { session?.send('intent', { action: 'buyDevCard', playerId: localPlayerId }); return; }
       set({ state: Engine.buyDevCard(state, state.currentPlayer) });
       broadcast();
@@ -435,7 +495,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     playDevCard: (card, params) => {
       const { state, networkMode, session, localPlayerId } = get();
-      if (!state) return;
+      if (!state || state.phase === 'finished') return;
 
       if (networkMode === 'client') {
         if (card === 'knight') session?.send('intent', { action: 'playKnight', playerId: localPlayerId });
@@ -460,7 +520,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     bankTrade: (give, recv) => {
       const { state, networkMode, session, localPlayerId } = get();
-      if (!state) return;
+      if (!state || state.phase === 'finished') return;
       if (networkMode === 'client') { session?.send('intent', { action: 'bankTrade', playerId: localPlayerId, give, recv }); return; }
       set({ state: Engine.bankTrade(state, state.currentPlayer, give, recv) });
       broadcast();
@@ -485,7 +545,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     proposeTrade: (offer, want) => {
       const { state, networkMode, session, localPlayerId } = get();
-      if (!state) return;
+      if (!state || state.phase === 'finished') return;
       const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
       if (networkMode === 'client') {
         session?.send('intent', { action: 'proposeTrade', playerId: pid, offer, want });
@@ -498,7 +558,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     acceptTrade: (acceptingPlayerId) => {
       const { state, tradeOffer, networkMode, session, localPlayerId } = get();
-      if (!state || !tradeOffer) return;
+      if (!state || !tradeOffer || state.phase === 'finished') return;
       if (networkMode === 'client') {
         session?.send('intent', { action: 'acceptTrade', playerId: localPlayerId, acceptingPlayerId });
         return;
@@ -523,11 +583,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     resign: () => {
       const { state, networkMode, session, localPlayerId } = get();
-      if (!state) return;
+      if (!state || state.phase === 'finished') return;
       const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
       if (networkMode === 'client') { session?.send('intent', { action: 'resign', playerId: localPlayerId }); return; }
       const ns = Engine.resignPlayer(state, pid);
-      const dm = deriveMode(ns, get().localPlayerId);
+      const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       session?.send('state_update', ns);
     },
