@@ -4,6 +4,7 @@ import { ALL_RESOURCES, DevCardType } from '@/engine/types';
 import { getVictoryPoints, getPublicVictoryPoints } from '@/engine/game';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 const RES_ICON: Record<string, string> = { wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
 
@@ -48,8 +49,8 @@ export function PlayerPanel() {
                 <div className="grid grid-cols-5 gap-1.5 text-sm">
                   {ALL_RESOURCES.map(r => (
                     <div key={r} className="text-center bg-secondary/50 rounded px-1.5 py-1">
-                      <div className="text-xl leading-tight">{RES_ICON[r]}</div>
-                      <div className="font-mono font-bold text-secondary-foreground text-lg">{p.resources[r]}</div>
+                      <div className="text-2xl leading-tight">{RES_ICON[r]}</div>
+                      <div className="font-mono font-bold text-secondary-foreground text-xl">{p.resources[r]}</div>
                     </div>
                   ))}
                 </div>
@@ -66,20 +67,54 @@ export function PlayerPanel() {
               </>
             ) : (
               <div className="flex gap-3 text-sm text-muted-foreground">
-                <span>🃏 {totalCards} cards</span>
-                <span>📜 {p.devCards.length} dev</span>
+                <span className="text-lg">🃏</span> <span>{totalCards} cards</span>
+                <span className="text-lg">📜</span> <span>{p.devCards.length} dev</span>
               </div>
             )}
 
-            {/* Stats grid */}
-            <div className="grid grid-cols-3 gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground">
-              {p.hasLongestRoad && <span className="bg-accent/20 text-accent-foreground px-1.5 rounded col-span-3">🛤 Longest Road</span>}
-              {p.hasLargestArmy && <span className="bg-accent/20 text-accent-foreground px-1.5 rounded col-span-3">⚔️ Largest Army</span>}
-              <span title="Knights played">⚔️ {p.knightsPlayed} knights</span>
-              <span title="Longest road chain">📏 {p.longestRoadLength} road</span>
-              <span title="Roads remaining">🛣️ {p.roadsLeft} roads left</span>
-              <span title="Settlements remaining">🏠 {p.settlementsLeft} settl.</span>
-              <span title="Cities remaining">🏰 {p.citiesLeft} cities</span>
+            {/* Awards */}
+            {(p.hasLongestRoad || p.hasLargestArmy) && (
+              <div className="mt-2 space-y-0.5">
+                {p.hasLongestRoad && <span className="block text-xs bg-accent/20 text-accent-foreground px-1.5 py-0.5 rounded">🛤 Longest Road</span>}
+                {p.hasLargestArmy && <span className="block text-xs bg-accent/20 text-accent-foreground px-1.5 py-0.5 rounded">⚔️ Largest Army</span>}
+              </div>
+            )}
+
+            {/* Stats row */}
+            <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
+              <span>⚔️ {p.knightsPlayed} knights</span>
+              <span>📏 {p.longestRoadLength} roads</span>
+            </div>
+
+            {/* Pieces row */}
+            <div className="flex items-center gap-2 mt-1.5">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center gap-1 bg-secondary/40 rounded px-2 py-1 cursor-default">
+                    <span className="text-lg">🛣️</span>
+                    <span className="font-mono font-bold text-sm text-secondary-foreground">{p.roadsLeft}</span>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>Roads left</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center gap-1 bg-secondary/40 rounded px-2 py-1 cursor-default">
+                    <span className="text-lg">🏠</span>
+                    <span className="font-mono font-bold text-sm text-secondary-foreground">{p.settlementsLeft}</span>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>Settlements left</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center gap-1 bg-secondary/40 rounded px-2 py-1 cursor-default">
+                    <span className="text-lg">🏰</span>
+                    <span className="font-mono font-bold text-sm text-secondary-foreground">{p.citiesLeft}</span>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>Cities left</TooltipContent>
+              </Tooltip>
             </div>
           </div>
         );
@@ -93,7 +128,7 @@ function DevCardChip({ card }: { card: DevCardType }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="bg-secondary/70 hover:bg-secondary border border-border rounded px-2 py-1.5 text-lg cursor-pointer transition-colors">
+        <button className="bg-secondary/70 hover:bg-secondary border border-border rounded px-2 py-1.5 text-xl cursor-pointer transition-colors">
           {info.icon}
         </button>
       </PopoverTrigger>
