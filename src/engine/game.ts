@@ -651,11 +651,13 @@ export function resignPlayer(state: GameState, playerId: number): GameState {
   
   if (s.currentPlayer === playerId) {
     s.dice = null;
-    let next = (s.currentPlayer + 1) % s.players.length;
-    while (s.players[next].resigned && next !== playerId) {
-      next = (next + 1) % s.players.length;
+    const order = s.turnOrder;
+    const curIdx = order.indexOf(s.currentPlayer);
+    let nextIdx = (curIdx + 1) % order.length;
+    while (s.players[order[nextIdx]].resigned && order[nextIdx] !== playerId) {
+      nextIdx = (nextIdx + 1) % order.length;
     }
-    s.currentPlayer = next;
+    s.currentPlayer = order[nextIdx];
     s.phase = 'roll';
   }
   
