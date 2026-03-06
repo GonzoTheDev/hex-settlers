@@ -13,14 +13,7 @@ const TERRAIN_EMOJI: Record<string, string> = {
 };
 const PROB_DOTS: Record<number, number> = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
 
-interface Ping {
-  id: number;
-  x: number;
-  y: number;
-  color: string;
-}
-
-let pingIdCounter = 0;
+/* Ping type now lives in gameStore */
 
 export function HexBoard() {
   const state = useGameStore(s => s.state);
