@@ -102,7 +102,7 @@ export function ActionTray() {
               <Button variant="outline" size="sm" onClick={enterBuildCity}
                 disabled={!canAfford(myPlayer.resources, BUILD_COSTS.city) || myPlayer.citiesLeft === 0}>🏰 City</Button>
               <Button variant="outline" size="sm" onClick={buyDevCard}
-                disabled={!canAfford(myPlayer.resources, BUILD_COSTS.dev_card) || state.devCardDeck.length === 0}>🃏 Dev Card</Button>
+                disabled={!canAfford(myPlayer.resources, BUILD_COSTS.dev_card)}>🃏 Dev Card</Button>
               <Button variant="outline" size="sm" onClick={() => setShowBankTrade(true)}>🏦 Bank</Button>
               <Button variant="outline" size="sm" onClick={() => setShowPlayerTrade(true)}>🤝 Trade</Button>
               <Button variant="outline" size="sm" onClick={() => setShowDev(true)}

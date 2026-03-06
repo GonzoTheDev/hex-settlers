@@ -338,13 +338,19 @@ export function getValidCityVertices(state: GameState, playerId: number): string
 
 export function buildRoad(state: GameState, playerId: number, ek: string, free = false): GameState {
   if (state.phase === 'finished') return state;
-  if (state.players[playerId].roadsLeft <= 0) return state;
+  const isRoadBuilding = s => s.roadBuildingLeft > 0;
+  // Allow building even with 0 roads left if using Road Building card
+  if (state.players[playerId].roadsLeft <= 0 && state.roadBuildingLeft <= 0) return state;
   const s = deepClone(state);
   if (!free) s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.road);
   s.edges[ek] = { ...s.edges[ek], road: { player: playerId } };
-  s.players[playerId].roadsLeft--;
+  // Road Building roads don't consume road pieces
+  if (s.roadBuildingLeft > 0) {
+    s.roadBuildingLeft--;
+  } else {
+    s.players[playerId].roadsLeft--;
+  }
   s.log = [...s.log, `${s.players[playerId].name} built a road`];
-  if (s.roadBuildingLeft > 0) s.roadBuildingLeft--;
   updateLongestRoad(s);
   checkWinner(s);
   return s;
@@ -378,9 +384,12 @@ export function buildCity(state: GameState, playerId: number, vk: string): GameS
 
 export function buyDevCard(state: GameState, playerId: number): GameState {
   if (state.phase === 'finished') return state;
-  if (state.devCardDeck.length === 0) return state;
   const s = deepClone(state);
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.dev_card);
+  // Refill deck if empty (unlimited dev cards with same odds)
+  if (s.devCardDeck.length === 0) {
+    s.devCardDeck = shuffleArray([...DEV_CARD_DECK]);
+  }
   const card = s.devCardDeck.pop()!;
   s.players[playerId].devCards.push(card);
   s.players[playerId].devCardsBoughtThisTurn.push(card);
@@ -421,7 +430,7 @@ export function playRoadBuilding(state: GameState, playerId: number): GameState 
   if (idx === -1) return state;
   s.players[playerId].devCards.splice(idx, 1);
   s.players[playerId].devCardPlayedThisTurn = true;
-  s.roadBuildingLeft = Math.min(2, s.players[playerId].roadsLeft);
+  s.roadBuildingLeft = 2; // Always 2 free roads, independent of road pieces left
   s.log = [...s.log, `${s.players[playerId].name} played Road Building`];
   return s;
 }
