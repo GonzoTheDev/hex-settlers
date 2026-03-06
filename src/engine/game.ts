@@ -166,15 +166,16 @@ export function placeSetupRoad(state: GameState, ek: string): GameState {
   if (s.setupRound === 1 && s.setupIndex >= n) {
     s.setupRound = 2;
     s.setupIndex = 0;
-    s.currentPlayer = n - 1;
+    s.currentPlayer = s.turnOrder[n - 1];
     s.phase = 'setup_settlement';
   } else if (s.setupRound === 2 && s.setupIndex >= n) {
     s.phase = 'roll';
-    s.currentPlayer = 0;
+    s.currentPlayer = s.turnOrder[0];
     s.turnNumber = 1;
     s.log = [...s.log, 'Setup complete! Game begins.'];
   } else {
-    s.currentPlayer = s.setupRound === 1 ? s.setupIndex : n - 1 - s.setupIndex;
+    const idx = s.setupRound === 1 ? s.setupIndex : n - 1 - s.setupIndex;
+    s.currentPlayer = s.turnOrder[idx];
     s.phase = 'setup_settlement';
   }
 
