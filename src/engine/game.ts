@@ -427,7 +427,7 @@ export function playRoadBuilding(state: GameState, playerId: number): GameState 
   if (idx === -1) return state;
   s.players[playerId].devCards.splice(idx, 1);
   s.players[playerId].devCardPlayedThisTurn = true;
-  s.roadBuildingLeft = Math.min(2, s.players[playerId].roadsLeft);
+  s.roadBuildingLeft = 2; // Always 2 free roads, independent of road pieces left
   s.log = [...s.log, `${s.players[playerId].name} played Road Building`];
   return s;
 }
