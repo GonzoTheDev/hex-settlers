@@ -4,7 +4,7 @@ import { ALL_RESOURCES, ResourceType } from '@/engine/types';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-const RI: Record<string, string> = { wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
+const RI: Record<string, string> = { wood: '🌲', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
 
 export function TradeDialog({ onClose }: { onClose: () => void }) {
   const state = useGameStore(s => s.state);

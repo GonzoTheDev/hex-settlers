@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-const RES_ICON: Record<string, string> = { wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
+const RES_ICON: Record<string, string> = { wood: '🌲', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
 
 const DEV_CARD_INFO: Record<DevCardType, { name: string; icon: string; desc: string }> = {
   knight: { name: 'Knight', icon: '⚔️', desc: 'Move the robber to any hex and steal a resource from an adjacent player.' },
