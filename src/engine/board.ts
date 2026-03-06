@@ -144,7 +144,7 @@ export function generateHexes(mapSize: MapSize = 'standard'): HexTile[] {
   });
 }
 
-export function buildTopology(hexes: HexTile[], size: number) {
+export function buildTopology(hexes: HexTile[], size: number, mapSize: MapSize = 'standard') {
   const vertices: Record<string, VertexData> = {};
   const edges: Record<string, EdgeData> = {};
 
@@ -184,7 +184,7 @@ export function buildTopology(hexes: HexTile[], size: number) {
     edge.isCoast = shared.length === 1;
   }
 
-  assignPorts(vertices, edges);
+  assignPorts(vertices, edges, mapSize);
   return { vertices, edges };
 }
 
