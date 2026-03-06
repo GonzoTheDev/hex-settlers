@@ -195,7 +195,7 @@ export function rollDice(state: GameState): GameState {
   s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled ${roll} (${d1}+${d2})`];
 
   if (roll === 7) {
-    const discardPlayers = s.players.filter(p => totalResources(p.resources) > 7).map(p => p.id);
+    const discardPlayers = s.players.filter(p => !p.resigned && totalResources(p.resources) > 7).map(p => p.id);
     if (discardPlayers.length > 0) {
       s.pendingDiscards = discardPlayers;
       s.phase = 'robber_discard';

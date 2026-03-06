@@ -33,7 +33,7 @@ export function PlayerPanel() {
         const totalCards = ALL_RESOURCES.reduce((s, r) => s + p.resources[r], 0);
 
         return (
-          <div key={p.id} className={cn("rounded-lg border p-3 transition-all", active ? "ring-2 ring-accent bg-card shadow-md" : "bg-card/50")}>
+          <div key={p.id} className={cn("rounded-lg border p-3 transition-all", p.resigned ? "opacity-40 grayscale" : "", active && !p.resigned ? "ring-2 ring-accent bg-card shadow-md" : "bg-card/50")}>
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded-full" style={{ backgroundColor: p.color }} />
