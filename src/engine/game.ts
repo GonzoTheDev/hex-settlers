@@ -23,10 +23,10 @@ function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard'): GameState {
+export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard', vpTarget: number = 10): GameState {
   const size = hexSizeForMap(mapSize);
   const hexes = generateHexes(mapSize);
-  const { vertices, edges } = buildTopology(hexes, size);
+  const { vertices, edges } = buildTopology(hexes, size, mapSize);
   const desertHex = hexes.find(h => h.terrain === 'desert')!;
 
   const players: PlayerState[] = playerNames.map((name, i) => ({
@@ -49,6 +49,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     turnTimerSeconds: turnTimerSeconds ?? null, turnStartedAt: null,
     mapSize, mapVotes: {}, mapVoteComplete: false,
     turnOrder: playerNames.map((_, i) => i),
+    vpTarget,
   };
 }
 
