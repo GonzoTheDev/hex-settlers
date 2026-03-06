@@ -36,8 +36,6 @@ export function HexBoard() {
   // Robber drag state
   const [robberDrag, setRobberDrag] = useState<{ fromHex: string; cx: number; cy: number } | null>(null);
 
-  // Ping state
-  const [pings, setPings] = useState<Ping[]>([]);
 
   const isVertexMode = ['setup_settlement', 'place_settlement', 'place_city'].includes(mode);
   const isEdgeMode = ['setup_road', 'place_road', 'road_building'].includes(mode);
