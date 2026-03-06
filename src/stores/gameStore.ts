@@ -200,8 +200,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
           );
           set({ lobbyPlayers: players });
           store.session?.send('lobby_update', players);
-          store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
-          store.session?.send('lobby_map_size', { mapSize: get().mapSize });
+           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
+           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
+           store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
         } else {
           if (store.lobbyPlayers.length >= 8) return;
           // Check if name matches host
