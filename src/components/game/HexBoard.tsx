@@ -22,8 +22,9 @@ export function HexBoard() {
   const onVertexClick = useGameStore(s => s.onVertexClick);
   const onEdgeClick = useGameStore(s => s.onEdgeClick);
   const onHexClick = useGameStore(s => s.onHexClick);
+  const addPing = useGameStore(s => s.addPing);
+  const pings = useGameStore(s => s.pings);
   const networkMode = useGameStore(s => s.networkMode);
-  const localPlayerId = useGameStore(s => s.localPlayerId);
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
