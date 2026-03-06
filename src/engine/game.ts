@@ -632,7 +632,7 @@ function checkWinner(state: GameState) {
     return;
   }
   for (const p of state.players) {
-    if (getVictoryPoints(state, p.id) >= 10 && p.id === state.currentPlayer) {
+    if (getVictoryPoints(state, p.id) >= (state.vpTarget || 10) && p.id === state.currentPlayer) {
       state.winner = p.id;
       state.phase = 'finished';
       const vpCards = p.devCards.filter(c => c === 'victory_point').length;

@@ -88,6 +88,7 @@ export interface GameState {
   mapVotes: Record<number, 'keep' | 'reroll'>;
   mapVoteComplete: boolean;
   turnOrder: number[];
+  vpTarget: number;
 }
 
 export function emptyResources(): Record<ResourceType, number> {
