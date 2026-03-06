@@ -46,11 +46,11 @@ export function PlayerPanel() {
 
             {isMe ? (
               <>
-                <div className="grid grid-cols-5 gap-1.5 text-sm">
+                <div className="grid grid-cols-5 gap-1 sm:gap-1.5 text-sm">
                   {ALL_RESOURCES.map(r => (
-                    <div key={r} className="text-center bg-secondary/50 rounded px-1.5 py-1">
-                      <div className="text-2xl leading-tight">{RES_ICON[r]}</div>
-                      <div className="font-mono font-bold text-secondary-foreground text-xl">{p.resources[r]}</div>
+                    <div key={r} className="text-center bg-secondary/50 rounded px-1 sm:px-1.5 py-0.5 sm:py-1">
+                      <div className="text-lg sm:text-2xl leading-tight">{RES_ICON[r]}</div>
+                      <div className="font-mono font-bold text-secondary-foreground text-base sm:text-xl">{p.resources[r]}</div>
                     </div>
                   ))}
                 </div>
