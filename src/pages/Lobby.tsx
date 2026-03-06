@@ -23,6 +23,8 @@ const TIMER_OPTIONS = [
   { label: '5m', value: 300 },
 ];
 
+const VP_OPTIONS = [6, 8, 10, 12, 15, 20];
+
 const MAP_SIZE_OPTIONS: { label: string; value: MapSize; desc: string }[] = [
   { label: '🏝️ Small', value: 'small', desc: '7 hexes' },
   { label: '🗺️ Standard', value: 'standard', desc: '19 hexes' },
