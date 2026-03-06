@@ -121,7 +121,14 @@ export const useGameStore = create<GameStore>()((set, get) => {
       case 'playYearOfPlenty': ns = Engine.playYearOfPlenty(state, pid, intent.r1, intent.r2); break;
       case 'playMonopoly': ns = Engine.playMonopoly(state, pid, intent.resource); break;
       case 'bankTrade': ns = Engine.bankTrade(state, pid, intent.give, intent.recv); break;
-      case 'endTurn': if (state.currentPlayer === pid) ns = Engine.endTurn(state); break;
+      case 'endTurn': if (state.currentPlayer === pid && (state.phase === 'main' || state.phase === 'roll')) {
+        let cur = state;
+        if (cur.phase === 'roll') {
+          cur = Engine.rollDice(cur);
+          if (cur.phase !== 'main') { ns = cur; break; }
+        }
+        ns = Engine.endTurn(cur);
+      } break;
       case 'moveRobber': ns = Engine.moveRobber(state, intent.hexKey, intent.fromHexKey); break;
       case 'claimDesertReward': ns = Engine.claimDesertReward(state, pid, intent.resource); break;
       case 'submitDiscard': ns = Engine.discardHalf(state, pid, intent.cards); break;
@@ -454,9 +461,21 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     endTurn: () => {
       const { state, networkMode, session, localPlayerId } = get();
-      if (!state || state.phase !== 'main') return;
+      if (!state || (state.phase !== 'main' && state.phase !== 'roll')) return;
       if (networkMode === 'client') { session?.send('intent', { action: 'endTurn', playerId: localPlayerId }); return; }
-      const ns = Engine.endTurn(state);
+      // If in roll phase, roll dice first then end turn
+      let current = state;
+      if (current.phase === 'roll') {
+        current = Engine.rollDice(current);
+        // If rolling triggered robber phases, just set that state and don't end turn
+        if (current.phase !== 'main') {
+          const dm = networkMode === 'local' ? deriveModeForLocal(current) : deriveMode(current, localPlayerId);
+          set({ state: current, ...dm });
+          broadcast();
+          return;
+        }
+      }
+      const ns = Engine.endTurn(current);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm, tradeOffer: null });
       broadcast();

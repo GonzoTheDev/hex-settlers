@@ -25,7 +25,7 @@ export function TurnTimer() {
         if (intervalRef.current) clearInterval(intervalRef.current);
         // Auto end turn only if it's our turn and we're in main phase
         const isMyTurn = networkMode === 'local' || state.currentPlayer === localPlayerId;
-        if (isMyTurn && state.phase === 'main') {
+        if (isMyTurn && (state.phase === 'main' || state.phase === 'roll')) {
           endTurn();
         }
       }

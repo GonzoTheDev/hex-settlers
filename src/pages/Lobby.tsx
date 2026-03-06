@@ -27,6 +27,8 @@ const MAP_SIZE_OPTIONS: { label: string; value: MapSize; desc: string }[] = [
   { label: '🏝️ Small', value: 'small', desc: '7 hexes' },
   { label: '🗺️ Standard', value: 'standard', desc: '19 hexes' },
   { label: '🌍 Large', value: 'large', desc: '37 hexes' },
+  { label: '🌏 Huge', value: 'huge', desc: '61 hexes' },
+  { label: '🪐 Enormous', value: 'enormous', desc: '91 hexes' },
 ];
 
 function ColorPicker({ selected, taken, onChange }: { selected: string; taken: string[]; onChange: (c: string) => void }) {
