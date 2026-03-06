@@ -338,13 +338,19 @@ export function getValidCityVertices(state: GameState, playerId: number): string
 
 export function buildRoad(state: GameState, playerId: number, ek: string, free = false): GameState {
   if (state.phase === 'finished') return state;
-  if (state.players[playerId].roadsLeft <= 0) return state;
+  const isRoadBuilding = s => s.roadBuildingLeft > 0;
+  // Allow building even with 0 roads left if using Road Building card
+  if (state.players[playerId].roadsLeft <= 0 && state.roadBuildingLeft <= 0) return state;
   const s = deepClone(state);
   if (!free) s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.road);
   s.edges[ek] = { ...s.edges[ek], road: { player: playerId } };
-  s.players[playerId].roadsLeft--;
+  // Road Building roads don't consume road pieces
+  if (s.roadBuildingLeft > 0) {
+    s.roadBuildingLeft--;
+  } else {
+    s.players[playerId].roadsLeft--;
+  }
   s.log = [...s.log, `${s.players[playerId].name} built a road`];
-  if (s.roadBuildingLeft > 0) s.roadBuildingLeft--;
   updateLongestRoad(s);
   checkWinner(s);
   return s;
