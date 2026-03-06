@@ -67,6 +67,52 @@ const MAP_CONFIGS: Record<MapSize, { radius: number; terrains: TerrainType[]; nu
     ],
     numbers: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12, 3, 4, 5, 9, 10, 11, 6],
   },
+  huge: {
+    radius: 4,
+    terrains: [
+      // 61 hexes total
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+      'desert', 'desert', 'desert',
+      'forest', 'forest', 'fields', 'fields', 'pasture', 'pasture',
+      'hills', 'hills', 'mountains', 'mountains',
+      'forest', 'fields', 'pasture', 'hills', 'mountains',
+    ],
+    numbers: [
+      2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5,
+      6, 6, 6, 6, 8, 8, 8, 8, 9, 9, 9, 9, 10, 10, 10, 10,
+      11, 11, 11, 11, 12, 12, 12,
+      3, 4, 5, 6, 8, 9, 10, 11, 2, 3, 5, 6, 8, 9, 10, 11, 4, 12, 5, 9,
+    ],
+  },
+  enormous: {
+    radius: 5,
+    terrains: [
+      // 91 hexes total
+      'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest', 'forest',
+      'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields', 'fields',
+      'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture', 'pasture',
+      'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills', 'hills',
+      'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains', 'mountains',
+      'desert', 'desert', 'desert', 'desert',
+      'forest', 'forest', 'forest', 'fields', 'fields', 'fields',
+      'pasture', 'pasture', 'pasture', 'hills', 'hills', 'hills',
+      'mountains', 'mountains', 'mountains',
+      'forest', 'fields', 'pasture', 'hills', 'mountains',
+      'forest', 'fields', 'pasture',
+    ],
+    numbers: [
+      2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5,
+      6, 6, 6, 6, 6, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10,
+      11, 11, 11, 11, 11, 12, 12, 12, 12,
+      2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12,
+      3, 4, 5, 6, 8, 9, 10, 11,
+      2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 5,
+    ],
+  },
 };
 
 export function hexSizeForMap(mapSize: MapSize): number {
@@ -74,6 +120,8 @@ export function hexSizeForMap(mapSize: MapSize): number {
     case 'small': return 65;
     case 'standard': return 50;
     case 'large': return 38;
+    case 'huge': return 30;
+    case 'enormous': return 24;
   }
 }
 
