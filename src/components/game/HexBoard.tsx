@@ -233,7 +233,7 @@ export function HexBoard() {
                 }
               }
             }
-            const PORT_ICON: Record<string, string> = { generic: '❓', wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
+            const PORT_ICON: Record<string, string> = { generic: '❓', wood: '🌲', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
             return portEdges.map(({ v1, v2, port }, i) => {
               const mx = (v1.x + v2.x) / 2;
               const my = (v1.y + v2.y) / 2;

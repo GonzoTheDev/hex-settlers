@@ -3,7 +3,7 @@ import { useGameStore } from '@/stores/gameStore';
 import { ALL_RESOURCES } from '@/engine/types';
 import { Button } from '@/components/ui/button';
 
-const RI: Record<string, string> = { wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
+const RI: Record<string, string> = { wood: '🌲', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
 
 const TRADE_TIMEOUT = 10;
 

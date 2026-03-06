@@ -3,7 +3,7 @@ import { BUILD_COSTS } from '@/engine/types';
 import { useGameStore } from '@/stores/gameStore';
 
 const RES: Record<string, { icon: string; label: string }> = {
-  wood: { icon: '🪵', label: 'Wood' },
+  wood: { icon: '🌲', label: 'Wood' },
   brick: { icon: '🧱', label: 'Brick' },
   wheat: { icon: '🌾', label: 'Wheat' },
   sheep: { icon: '🐑', label: 'Sheep' },

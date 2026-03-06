@@ -10,7 +10,7 @@ import { TradeOfferBanner } from './TradeOfferBanner';
 import { TurnTimer } from './TurnTimer';
 import { playBell, playDiceRoll, playBuild, playWin } from '@/lib/sounds';
 
-const RES_ICON: Record<string, string> = { wood: '🪵', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
+const RES_ICON: Record<string, string> = { wood: '🌲', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
 
 export function ActionTray() {
   const state = useGameStore(s => s.state);
