@@ -110,7 +110,8 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
 
 export function getSetupPlayer(state: GameState): number {
   const n = state.players.length;
-  return state.setupRound === 1 ? state.setupIndex : n - 1 - state.setupIndex;
+  const idx = state.setupRound === 1 ? state.setupIndex : n - 1 - state.setupIndex;
+  return state.turnOrder[idx];
 }
 
 export function getValidSetupVertices(state: GameState): string[] {
