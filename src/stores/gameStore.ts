@@ -236,6 +236,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
         set({ turnTimerSeconds: data.seconds });
       } else if (type === 'lobby_map_size') {
         set({ mapSize: data.mapSize });
+      } else if (type === 'lobby_vp_target') {
+        set({ vpTarget: data.vpTarget });
       } else if (type === 'join_error') {
         if (data.clientId === store.clientId) {
           set({ lobbyError: data.error });
