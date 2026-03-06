@@ -168,7 +168,7 @@ export function HexBoard() {
         ref={svgRef}
         className="w-full h-full cursor-grab active:cursor-grabbing select-none"
         viewBox="-300 -270 600 540"
-        onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}
+        onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onML}
         onTouchStart={onTS} onTouchMove={onTM} onTouchEnd={onTE}
         preserveAspectRatio="xMidYMid slice"
       >
