@@ -490,11 +490,13 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
 export function endTurn(state: GameState): GameState {
   if (state.phase === 'finished') return state;
   const s = deepClone(state);
-  let next = (s.currentPlayer + 1) % s.players.length;
-  while (s.players[next].resigned && next !== s.currentPlayer) {
-    next = (next + 1) % s.players.length;
+  const order = s.turnOrder;
+  const curIdx = order.indexOf(s.currentPlayer);
+  let nextIdx = (curIdx + 1) % order.length;
+  while (s.players[order[nextIdx]].resigned && order[nextIdx] !== s.currentPlayer) {
+    nextIdx = (nextIdx + 1) % order.length;
   }
-  s.currentPlayer = next;
+  s.currentPlayer = order[nextIdx];
   s.phase = 'roll';
   s.dice = null;
   s.turnNumber++;
