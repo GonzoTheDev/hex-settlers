@@ -188,22 +188,22 @@ export function HexBoard() {
             return (
               <g key={hk}>
                 <polygon points={hexPolygonPoints(hex.q, hex.r, size)}
-                  fill={TERRAIN_COLORS[hex.terrain]} stroke="#5c4a32" strokeWidth={2} />
-                <text x={c.x} y={c.y - 10} textAnchor="middle" fontSize={18}>{TERRAIN_EMOJI[hex.terrain]}</text>
+                  fill={TERRAIN_COLORS[hex.terrain]} stroke="#5c4a32" strokeWidth={Math.max(1, 2 * scale)} />
+                <text x={c.x} y={c.y - 10 * scale} textAnchor="middle" fontSize={18 * scale}>{TERRAIN_EMOJI[hex.terrain]}</text>
                 {hex.number && (
                   <>
-                    <circle cx={c.x} cy={c.y + 12} r={14} fill="#fef3c7" stroke="#92400e" strokeWidth={1.5} />
-                    <text x={c.x} y={c.y + 16} textAnchor="middle" fontSize={13} fontWeight="bold"
+                    <circle cx={c.x} cy={c.y + 12 * scale} r={14 * scale} fill="#fef3c7" stroke="#92400e" strokeWidth={1.5 * scale} />
+                    <text x={c.x} y={c.y + 16 * scale} textAnchor="middle" fontSize={13 * scale} fontWeight="bold"
                       fill={hex.number === 6 || hex.number === 8 ? '#dc2626' : '#1a1a1a'}>{hex.number}</text>
-                    <text x={c.x} y={c.y + 25} textAnchor="middle" fontSize={5} fill="#666">
+                    <text x={c.x} y={c.y + 25 * scale} textAnchor="middle" fontSize={5 * scale} fill="#666">
                       {'•'.repeat(PROB_DOTS[hex.number] || 0)}
                     </text>
                   </>
                 )}
                 {hex.hasRobber && (
                   <text
-                    x={c.x + 18} y={c.y - 8}
-                    textAnchor="middle" fontSize={20}
+                    x={c.x + 18 * scale} y={c.y - 8 * scale}
+                    textAnchor="middle" fontSize={20 * scale}
                     className={isHexMode ? 'cursor-grab active:cursor-grabbing' : ''}
                     onMouseDown={isHexMode ? (e) => handleRobberDown(e, hk) : undefined}
                     onTouchStart={isHexMode ? (e) => handleRobberDown(e, hk) : undefined}
