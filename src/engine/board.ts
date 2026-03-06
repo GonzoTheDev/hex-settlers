@@ -117,7 +117,7 @@ export function hexSizeForMap(mapSize: MapSize): number {
     case 'standard': return 50;
     case 'large': return 38;
     case 'huge': return 30;
-    case 'enormous': return 24;
+    case 'enormous': return 26;
   }
 }
 
