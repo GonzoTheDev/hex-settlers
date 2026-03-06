@@ -104,9 +104,8 @@ export function HexBoard() {
     last.current = { x: clientX, y: clientY };
   }, [zoom, clampPan, screenToSvg, svgToContent, robberDrag]);
 
-  const endDrag = useCallback((clientX?: number, clientY?: number) => {
+  const endDrag = useCallback((clientX?: number, clientY?: number, wasDragging?: boolean) => {
     if (robberDrag && state) {
-      // Find nearest hex to drop position
       const size = state.hexSize;
       let nearest = '';
       let minDist = Infinity;
@@ -123,8 +122,8 @@ export function HexBoard() {
       return;
     }
 
-    // Double-click/tap ping handled separately; here handle single click ping
-    if (!dragMoved.current && !isInteractiveMode && clientX !== undefined && clientY !== undefined) {
+    // Only ping if we had an active drag that didn't move (i.e. a click)
+    if (wasDragging && !dragMoved.current && !isInteractiveMode && clientX !== undefined && clientY !== undefined) {
       const svgPos = screenToSvg(clientX, clientY);
       const content = svgToContent(svgPos.x, svgPos.y);
       addPing(content.x, content.y);
@@ -144,12 +143,17 @@ export function HexBoard() {
 
   const onMD = useCallback((e: React.MouseEvent) => startDrag(e.clientX, e.clientY), [startDrag]);
   const onMM = useCallback((e: React.MouseEvent) => moveDrag(e.clientX, e.clientY), [moveDrag]);
-  const onMU = useCallback((e: React.MouseEvent) => endDrag(e.clientX, e.clientY), [endDrag]);
+  const onMU = useCallback((e: React.MouseEvent) => {
+    const was = dragging.current;
+    endDrag(e.clientX, e.clientY, was);
+  }, [endDrag]);
+  const onML = useCallback(() => { dragging.current = false; }, []);
   const onTS = useCallback((e: React.TouchEvent) => { if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY); }, [startDrag]);
   const onTM = useCallback((e: React.TouchEvent) => { if (e.touches.length === 1) { e.preventDefault(); moveDrag(e.touches[0].clientX, e.touches[0].clientY); } }, [moveDrag]);
   const onTE = useCallback((e: React.TouchEvent) => {
     const t = e.changedTouches[0];
-    endDrag(t?.clientX, t?.clientY);
+    const was = dragging.current;
+    endDrag(t?.clientX, t?.clientY, was);
   }, [endDrag]);
   const resetView = useCallback(() => { setZoom(1); setPan({ x: 0, y: 0 }); }, []);
 
@@ -164,7 +168,7 @@ export function HexBoard() {
         ref={svgRef}
         className="w-full h-full cursor-grab active:cursor-grabbing select-none"
         viewBox="-300 -270 600 540"
-        onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}
+        onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onML}
         onTouchStart={onTS} onTouchMove={onTM} onTouchEnd={onTE}
         preserveAspectRatio="xMidYMid slice"
       >
