@@ -329,12 +329,12 @@ export function HexBoard() {
           {/* Pings */}
           {pings.map(ping => (
             <g key={ping.id} style={{ pointerEvents: 'none' }}>
-              <circle cx={ping.x} cy={ping.y} fill={ping.color}
-                style={{ animation: 'ping-ripple 1.5s ease-out forwards' }} />
+              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill={ping.color}
+                style={{ animation: 'ping-ripple 1.5s ease-out forwards', transformOrigin: `${ping.x}px ${ping.y}px` }} />
               <circle cx={ping.x} cy={ping.y} r={2 * scale} fill={ping.color}
                 style={{ animation: 'ping-dot 1.5s ease-out forwards' }} />
-              <circle cx={ping.x} cy={ping.y} fill="none" stroke={ping.color} strokeWidth={1.5 * scale}
-                style={{ animation: 'ping-ring 0.8s ease-out forwards' }} />
+              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill="none" stroke={ping.color} strokeWidth={1.5 * scale}
+                style={{ animation: 'ping-ring 0.8s ease-out forwards', transformOrigin: `${ping.x}px ${ping.y}px` }} />
             </g>
           ))}
         </g>
