@@ -454,9 +454,21 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     endTurn: () => {
       const { state, networkMode, session, localPlayerId } = get();
-      if (!state || state.phase !== 'main') return;
+      if (!state || (state.phase !== 'main' && state.phase !== 'roll')) return;
       if (networkMode === 'client') { session?.send('intent', { action: 'endTurn', playerId: localPlayerId }); return; }
-      const ns = Engine.endTurn(state);
+      // If in roll phase, roll dice first then end turn
+      let current = state;
+      if (current.phase === 'roll') {
+        current = Engine.rollDice(current);
+        // If rolling triggered robber phases, just set that state and don't end turn
+        if (current.phase !== 'main') {
+          const dm = networkMode === 'local' ? deriveModeForLocal(current) : deriveMode(current, localPlayerId);
+          set({ state: current, ...dm });
+          broadcast();
+          return;
+        }
+      }
+      const ns = Engine.endTurn(current);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm, tradeOffer: null });
       broadcast();
