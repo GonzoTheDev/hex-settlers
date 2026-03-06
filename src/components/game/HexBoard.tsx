@@ -70,18 +70,6 @@ export function HexBoard() {
     };
   }, [pan, zoom]);
 
-  const addPing = useCallback((contentX: number, contentY: number) => {
-    if (!state) return;
-    const playerColor = networkMode === 'local'
-      ? state.players[state.currentPlayer]?.color ?? '#fbbf24'
-      : state.players[localPlayerId]?.color ?? '#fbbf24';
-    const id = ++pingIdCounter;
-    setPings(prev => [...prev, { id, x: contentX, y: contentY, color: playerColor }]);
-    playPing();
-    setTimeout(() => {
-      setPings(prev => prev.filter(p => p.id !== id));
-    }, 1500);
-  }, [state, networkMode, localPlayerId]);
 
   const onWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
