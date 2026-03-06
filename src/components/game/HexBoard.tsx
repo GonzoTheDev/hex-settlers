@@ -132,6 +132,7 @@ export function HexBoard() {
 
   if (!state) return null;
   const size = state.hexSize;
+  const scale = size / 50; // scale factor relative to standard hex size
   const bgSize = 4000;
 
   return (
