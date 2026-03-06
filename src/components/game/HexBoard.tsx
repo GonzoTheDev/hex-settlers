@@ -104,9 +104,8 @@ export function HexBoard() {
     last.current = { x: clientX, y: clientY };
   }, [zoom, clampPan, screenToSvg, svgToContent, robberDrag]);
 
-  const endDrag = useCallback((clientX?: number, clientY?: number) => {
+  const endDrag = useCallback((clientX?: number, clientY?: number, wasDragging?: boolean) => {
     if (robberDrag && state) {
-      // Find nearest hex to drop position
       const size = state.hexSize;
       let nearest = '';
       let minDist = Infinity;
@@ -123,8 +122,8 @@ export function HexBoard() {
       return;
     }
 
-    // Double-click/tap ping handled separately; here handle single click ping
-    if (!dragMoved.current && !isInteractiveMode && clientX !== undefined && clientY !== undefined) {
+    // Only ping if we had an active drag that didn't move (i.e. a click)
+    if (wasDragging && !dragMoved.current && !isInteractiveMode && clientX !== undefined && clientY !== undefined) {
       const svgPos = screenToSvg(clientX, clientY);
       const content = svgToContent(svgPos.x, svgPos.y);
       addPing(content.x, content.y);
