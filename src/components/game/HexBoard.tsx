@@ -122,15 +122,15 @@ export function HexBoard() {
       return;
     }
 
-    // Only ping if we had an active drag that didn't move (i.e. a click)
-    if (wasDragging && !dragMoved.current && !isInteractiveMode && clientX !== undefined && clientY !== undefined) {
-      const svgPos = screenToSvg(clientX, clientY);
-      const content = svgToContent(svgPos.x, svgPos.y);
-      addPing(content.x, content.y);
-    }
-
     dragging.current = false;
-  }, [robberDrag, state, onHexClick, isInteractiveMode, screenToSvg, svgToContent, addPing]);
+  }, [robberDrag, state, onHexClick]);
+
+  const onContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const svgPos = screenToSvg(e.clientX, e.clientY);
+    const content = svgToContent(svgPos.x, svgPos.y);
+    addPing(content.x, content.y);
+  }, [screenToSvg, svgToContent, addPing]);
 
   const handleRobberDown = useCallback((e: React.MouseEvent | React.TouchEvent, hexKey: string) => {
     e.stopPropagation();
@@ -168,7 +168,7 @@ export function HexBoard() {
         ref={svgRef}
         className="w-full h-full cursor-grab active:cursor-grabbing select-none"
         viewBox="-300 -270 600 540"
-        onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onML}
+        onWheel={onWheel} onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onML} onContextMenu={onContextMenu}
         onTouchStart={onTS} onTouchMove={onTM} onTouchEnd={onTE}
         preserveAspectRatio="xMidYMid slice"
       >
