@@ -143,12 +143,17 @@ export function HexBoard() {
 
   const onMD = useCallback((e: React.MouseEvent) => startDrag(e.clientX, e.clientY), [startDrag]);
   const onMM = useCallback((e: React.MouseEvent) => moveDrag(e.clientX, e.clientY), [moveDrag]);
-  const onMU = useCallback((e: React.MouseEvent) => endDrag(e.clientX, e.clientY), [endDrag]);
+  const onMU = useCallback((e: React.MouseEvent) => {
+    const was = dragging.current;
+    endDrag(e.clientX, e.clientY, was);
+  }, [endDrag]);
+  const onML = useCallback(() => { dragging.current = false; }, []);
   const onTS = useCallback((e: React.TouchEvent) => { if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY); }, [startDrag]);
   const onTM = useCallback((e: React.TouchEvent) => { if (e.touches.length === 1) { e.preventDefault(); moveDrag(e.touches[0].clientX, e.touches[0].clientY); } }, [moveDrag]);
   const onTE = useCallback((e: React.TouchEvent) => {
     const t = e.changedTouches[0];
-    endDrag(t?.clientX, t?.clientY);
+    const was = dragging.current;
+    endDrag(t?.clientX, t?.clientY, was);
   }, [endDrag]);
   const resetView = useCallback(() => { setZoom(1); setPan({ x: 0, y: 0 }); }, []);
 
