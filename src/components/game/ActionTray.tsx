@@ -139,12 +139,6 @@ export function ActionTray() {
 
       <TradeOfferBanner />
 
-      {state.phase !== 'finished' && !myPlayer.resigned && (
-        <Button variant="ghost" size="sm" className="w-full text-destructive hover:text-destructive" onClick={() => {
-          if (confirm('Are you sure you want to resign?')) resign();
-        }}>🏳️ Resign</Button>
-      )}
-
       {showBankTrade && <TradeDialog onClose={() => setShowBankTrade(false)} />}
       {showPlayerTrade && <PlayerTradeDialog onClose={() => setShowPlayerTrade(false)} />}
       {showDev && <DevCardDialog onClose={() => setShowDev(false)} />}
