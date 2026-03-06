@@ -68,15 +68,11 @@ function rollForTurnOrder(state: GameState) {
     state.log = [...state.log, `🎲 ${state.players[r.playerId].name} rolled ${r.total} (${r.d1}+${r.d2})`];
   }
 
-  // Reorder players array
-  const newPlayers = rolls.map((r, newIdx) => ({
-    ...state.players[r.playerId],
-    id: newIdx,
-  }));
-  state.players = newPlayers;
-  state.currentPlayer = 0;
+  // Set turn order without reordering the players array
+  state.turnOrder = rolls.map(r => r.playerId);
+  state.currentPlayer = state.turnOrder[0];
 
-  state.log = [...state.log, `📋 Turn order: ${state.players.map(p => p.name).join(' → ')}`];
+  state.log = [...state.log, `📋 Turn order: ${state.turnOrder.map(id => state.players[id].name).join(' → ')}`];
 }
 
 export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'reroll'): GameState {
