@@ -220,6 +220,7 @@ function distributeResources(state: GameState, roll: number) {
     for (const v of Object.values(state.vertices)) {
       const hk = `${hex.q},${hex.r}`;
       if (!v.building || !v.adjacentHexKeys.includes(hk)) continue;
+      if (state.players[v.building.player].resigned) continue;
       const amt = v.building.type === 'city' ? 2 : 1;
       state.players[v.building.player].resources[res] += amt;
       if (!gains[v.building.player]) gains[v.building.player] = {};
