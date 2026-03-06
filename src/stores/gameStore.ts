@@ -215,6 +215,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
           store.session?.send('lobby_update', players);
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
+          store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
