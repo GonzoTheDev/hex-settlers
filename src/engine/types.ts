@@ -87,6 +87,7 @@ export interface GameState {
   mapSize: MapSize;
   mapVotes: Record<number, 'keep' | 'reroll'>;
   mapVoteComplete: boolean;
+  turnOrder: number[];
 }
 
 export function emptyResources(): Record<ResourceType, number> {

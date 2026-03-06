@@ -48,6 +48,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     roadBuildingLeft: 0, hexSize: size,
     turnTimerSeconds: turnTimerSeconds ?? null, turnStartedAt: null,
     mapSize, mapVotes: {}, mapVoteComplete: false,
+    turnOrder: playerNames.map((_, i) => i),
   };
 }
 
