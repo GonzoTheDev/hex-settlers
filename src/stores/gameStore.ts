@@ -3,6 +3,7 @@ import type { GameState, ResourceType, DevCardType, MapSize } from '../engine/ty
 import { PLAYER_COLORS } from '../engine/types';
 import * as Engine from '../engine/game';
 import { GameSession, generateCode } from '../network/session';
+import { playPing } from '../lib/sounds';
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
 
@@ -12,6 +13,13 @@ interface TradeOffer {
   fromPlayer: number;
   offer: Record<ResourceType, number>;
   want: Record<ResourceType, number>;
+}
+
+export interface Ping {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
 }
 
 interface GameStore {
@@ -29,6 +37,7 @@ interface GameStore {
   mapSize: MapSize;
   vpTarget: number;
   lobbyError: string | null;
+  pings: Ping[];
 
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
@@ -59,6 +68,7 @@ interface GameStore {
   rejectTrade: () => void;
   resign: () => void;
   voteMap: (vote: 'keep' | 'reroll') => void;
+  addPing: (x: number, y: number) => void;
 }
 
 export const useGameStore = create<GameStore>()((set, get) => {
@@ -258,7 +268,24 @@ export const useGameStore = create<GameStore>()((set, get) => {
         set({ tradeOffer: data as TradeOffer });
       } else if (type === 'trade_clear') {
         set({ tradeOffer: null });
+      } else if (type === 'ping') {
+        const ping = data as Ping;
+        set(s => ({ pings: [...s.pings, ping] }));
+        playPing();
+        setTimeout(() => {
+          set(s => ({ pings: s.pings.filter(p => p.id !== ping.id) }));
+        }, 1500);
       }
+    }
+
+    // Host also receives pings directly via broadcast
+    if (store.networkMode === 'host' && type === 'ping') {
+      const ping = data as Ping;
+      set(s => ({ pings: [...s.pings, ping] }));
+      playPing();
+      setTimeout(() => {
+        set(s => ({ pings: s.pings.filter(p => p.id !== ping.id) }));
+      }, 1500);
     }
   };
   /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -271,6 +298,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     mapSize: 'standard' as MapSize,
     lobbyError: null,
     vpTarget: 10,
+    pings: [] as Ping[],
 
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
@@ -617,6 +645,28 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       session?.send('state_update', ns);
+    },
+
+    addPing: (x: number, y: number) => {
+      const { state, networkMode, localPlayerId, session } = get();
+      if (!state) return;
+      const playerColor = networkMode === 'local'
+        ? state.players[state.currentPlayer]?.color ?? '#fbbf24'
+        : state.players[localPlayerId]?.color ?? '#fbbf24';
+      const id = Date.now() + Math.random();
+      const ping: Ping = { id, x, y, color: playerColor };
+
+      // Add locally
+      set(s => ({ pings: [...s.pings, ping] }));
+      playPing();
+      setTimeout(() => {
+        set(s => ({ pings: s.pings.filter(p => p.id !== id) }));
+      }, 1500);
+
+      // Broadcast to others
+      if (session && networkMode !== 'local') {
+        session.send('ping', ping);
+      }
     },
   };
 });

@@ -1,7 +1,7 @@
 import React, { useCallback, useState, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
 import { hexCenter, hexPolygonPoints } from '@/engine/board';
-import { playBuild, playPing } from '@/lib/sounds';
+import { playBuild } from '@/lib/sounds';
 
 const TERRAIN_COLORS: Record<string, string> = {
   forest: '#2d6a30', fields: '#dbb340', pasture: '#7ec850',
@@ -13,14 +13,7 @@ const TERRAIN_EMOJI: Record<string, string> = {
 };
 const PROB_DOTS: Record<number, number> = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
 
-interface Ping {
-  id: number;
-  x: number;
-  y: number;
-  color: string;
-}
-
-let pingIdCounter = 0;
+/* Ping type now lives in gameStore */
 
 export function HexBoard() {
   const state = useGameStore(s => s.state);
@@ -29,8 +22,9 @@ export function HexBoard() {
   const onVertexClick = useGameStore(s => s.onVertexClick);
   const onEdgeClick = useGameStore(s => s.onEdgeClick);
   const onHexClick = useGameStore(s => s.onHexClick);
+  const addPing = useGameStore(s => s.addPing);
+  const pings = useGameStore(s => s.pings);
   const networkMode = useGameStore(s => s.networkMode);
-  const localPlayerId = useGameStore(s => s.localPlayerId);
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -42,8 +36,6 @@ export function HexBoard() {
   // Robber drag state
   const [robberDrag, setRobberDrag] = useState<{ fromHex: string; cx: number; cy: number } | null>(null);
 
-  // Ping state
-  const [pings, setPings] = useState<Ping[]>([]);
 
   const isVertexMode = ['setup_settlement', 'place_settlement', 'place_city'].includes(mode);
   const isEdgeMode = ['setup_road', 'place_road', 'road_building'].includes(mode);
@@ -78,18 +70,6 @@ export function HexBoard() {
     };
   }, [pan, zoom]);
 
-  const addPing = useCallback((contentX: number, contentY: number) => {
-    if (!state) return;
-    const playerColor = networkMode === 'local'
-      ? state.players[state.currentPlayer]?.color ?? '#fbbf24'
-      : state.players[localPlayerId]?.color ?? '#fbbf24';
-    const id = ++pingIdCounter;
-    setPings(prev => [...prev, { id, x: contentX, y: contentY, color: playerColor }]);
-    playPing();
-    setTimeout(() => {
-      setPings(prev => prev.filter(p => p.id !== id));
-    }, 1500);
-  }, [state, networkMode, localPlayerId]);
 
   const onWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
@@ -349,17 +329,12 @@ export function HexBoard() {
           {/* Pings */}
           {pings.map(ping => (
             <g key={ping.id} style={{ pointerEvents: 'none' }}>
-              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill={ping.color} opacity={0.9}>
-                <animate attributeName="r" from={4 * scale} to={25 * scale} dur="1.5s" fill="freeze" />
-                <animate attributeName="opacity" from="0.9" to="0" dur="1.5s" fill="freeze" />
-              </circle>
-              <circle cx={ping.x} cy={ping.y} r={2 * scale} fill={ping.color}>
-                <animate attributeName="opacity" from="1" to="0" dur="1.5s" fill="freeze" />
-              </circle>
-              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill="none" stroke={ping.color} strokeWidth={1.5 * scale} opacity={0.7}>
-                <animate attributeName="r" from={4 * scale} to={18 * scale} dur="0.8s" fill="freeze" />
-                <animate attributeName="opacity" from="0.7" to="0" dur="0.8s" fill="freeze" />
-              </circle>
+              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill={ping.color}
+                style={{ animation: 'ping-ripple 1.5s ease-out forwards', transformOrigin: `${ping.x}px ${ping.y}px` }} />
+              <circle cx={ping.x} cy={ping.y} r={2 * scale} fill={ping.color}
+                style={{ animation: 'ping-dot 1.5s ease-out forwards' }} />
+              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill="none" stroke={ping.color} strokeWidth={1.5 * scale}
+                style={{ animation: 'ping-ring 0.8s ease-out forwards', transformOrigin: `${ping.x}px ${ping.y}px` }} />
             </g>
           ))}
         </g>
