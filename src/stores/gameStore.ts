@@ -27,6 +27,7 @@ interface GameStore {
   tradeOffer: TradeOffer | null;
   turnTimerSeconds: number | null;
   mapSize: MapSize;
+  vpTarget: number;
   lobbyError: string | null;
 
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
