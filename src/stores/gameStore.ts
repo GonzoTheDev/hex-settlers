@@ -14,6 +14,13 @@ interface TradeOffer {
   want: Record<ResourceType, number>;
 }
 
+export interface Ping {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+}
+
 interface GameStore {
   state: GameState | null;
   mode: Mode;
@@ -29,6 +36,7 @@ interface GameStore {
   mapSize: MapSize;
   vpTarget: number;
   lobbyError: string | null;
+  pings: Ping[];
 
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
@@ -59,6 +67,7 @@ interface GameStore {
   rejectTrade: () => void;
   resign: () => void;
   voteMap: (vote: 'keep' | 'reroll') => void;
+  addPing: (x: number, y: number) => void;
 }
 
 export const useGameStore = create<GameStore>()((set, get) => {

@@ -73,3 +73,16 @@
     @apply bg-background text-foreground;
   }
 }
+
+@keyframes ping-ripple {
+  0% { r: 4; opacity: 0.9; }
+  100% { r: 25; opacity: 0; }
+}
+@keyframes ping-ring {
+  0% { r: 4; opacity: 0.7; }
+  100% { r: 18; opacity: 0; }
+}
+@keyframes ping-dot {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
