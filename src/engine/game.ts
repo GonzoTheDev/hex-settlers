@@ -23,10 +23,10 @@ function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard'): GameState {
+export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard', vpTarget: number = 10): GameState {
   const size = hexSizeForMap(mapSize);
   const hexes = generateHexes(mapSize);
-  const { vertices, edges } = buildTopology(hexes, size);
+  const { vertices, edges } = buildTopology(hexes, size, mapSize);
   const desertHex = hexes.find(h => h.terrain === 'desert')!;
 
   const players: PlayerState[] = playerNames.map((name, i) => ({
@@ -49,6 +49,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     turnTimerSeconds: turnTimerSeconds ?? null, turnStartedAt: null,
     mapSize, mapVotes: {}, mapVoteComplete: false,
     turnOrder: playerNames.map((_, i) => i),
+    vpTarget,
   };
 }
 
@@ -89,7 +90,7 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
     if (rerollCount > keepCount) {
       s.log = [...s.log, '🗳️ Majority voted to re-roll! Generating new map...'];
       const newHexes = generateHexes(s.mapSize);
-      const { vertices, edges } = buildTopology(newHexes, s.hexSize);
+      const { vertices, edges } = buildTopology(newHexes, s.hexSize, s.mapSize);
       s.hexes = newHexes;
       s.vertices = vertices;
       s.edges = edges;
@@ -631,7 +632,7 @@ function checkWinner(state: GameState) {
     return;
   }
   for (const p of state.players) {
-    if (getVictoryPoints(state, p.id) >= 10 && p.id === state.currentPlayer) {
+    if (getVictoryPoints(state, p.id) >= (state.vpTarget || 10) && p.id === state.currentPlayer) {
       state.winner = p.id;
       state.phase = 'finished';
       const vpCards = p.devCards.filter(c => c === 'victory_point').length;

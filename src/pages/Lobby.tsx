@@ -23,6 +23,8 @@ const TIMER_OPTIONS = [
   { label: '5m', value: 300 },
 ];
 
+const VP_OPTIONS = [6, 8, 10, 12, 15, 20];
+
 const MAP_SIZE_OPTIONS: { label: string; value: MapSize; desc: string }[] = [
   { label: '🏝️ Small', value: 'small', desc: '7 hexes' },
   { label: '🗺️ Standard', value: 'standard', desc: '19 hexes' },
@@ -202,6 +204,25 @@ const Lobby = () => {
                     ))}
                   </div>
                 </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-card-foreground block">🏆 Victory Points</label>
+                  <div className="flex flex-wrap gap-1.5 justify-center">
+                    {VP_OPTIONS.map(vp => (
+                      <Button
+                        key={vp}
+                        variant={store.vpTarget === vp ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => {
+                          store.setVpTarget(vp);
+                          store.session?.send('lobby_vp_target', { vpTarget: vp });
+                        }}
+                      >
+                        {vp}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               </>
             )}
 
@@ -209,6 +230,7 @@ const Lobby = () => {
               <div className="space-y-1 text-xs text-muted-foreground">
                 {store.mapSize && <p>🗺️ Map: {MAP_SIZE_OPTIONS.find(o => o.value === store.mapSize)?.label ?? store.mapSize}</p>}
                 {store.turnTimerSeconds && <p>⏱ Turn timer: {store.turnTimerSeconds >= 60 ? `${store.turnTimerSeconds / 60}m` : `${store.turnTimerSeconds}s`}</p>}
+                <p>🏆 Victory: {store.vpTarget} VP</p>
               </div>
             )}
 

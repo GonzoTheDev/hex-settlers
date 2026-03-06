@@ -27,6 +27,7 @@ interface GameStore {
   tradeOffer: TradeOffer | null;
   turnTimerSeconds: number | null;
   mapSize: MapSize;
+  vpTarget: number;
   lobbyError: string | null;
 
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
@@ -37,6 +38,7 @@ interface GameStore {
   setLobbyTimerSeconds: (seconds: number | null) => void;
   setLobbyPlayerColor: (playerIndex: number, color: string) => void;
   setMapSize: (size: MapSize) => void;
+  setVpTarget: (vp: number) => void;
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
   onHexClick: (key: string, fromHexKey?: string) => void;
@@ -198,8 +200,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
           );
           set({ lobbyPlayers: players });
           store.session?.send('lobby_update', players);
-          store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
-          store.session?.send('lobby_map_size', { mapSize: get().mapSize });
+           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
+           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
+           store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
         } else {
           if (store.lobbyPlayers.length >= 8) return;
           // Check if name matches host
@@ -212,6 +215,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
           store.session?.send('lobby_update', players);
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
+          store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
@@ -232,6 +236,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
         set({ turnTimerSeconds: data.seconds });
       } else if (type === 'lobby_map_size') {
         set({ mapSize: data.mapSize });
+      } else if (type === 'lobby_vp_target') {
+        set({ vpTarget: data.vpTarget });
       } else if (type === 'join_error') {
         if (data.clientId === store.clientId) {
           set({ lobbyError: data.error });
@@ -264,9 +270,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
     tradeOffer: null, turnTimerSeconds: null as number | null,
     mapSize: 'standard' as MapSize,
     lobbyError: null,
+    vpTarget: 10,
 
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
+    setVpTarget: (vp) => set({ vpTarget: vp }),
 
     setLobbyPlayerColor: (playerIndex, color) => {
       const { lobbyPlayers, networkMode, session } = get();
@@ -281,7 +289,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     startGame: (names, colors, timerSeconds, mapSize) => {
       const ms = mapSize ?? get().mapSize;
-      const state = Engine.createGame(names, colors, timerSeconds, ms);
+      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget);
       const dm = deriveModeForLocal(state);
       set({ state, ...dm, networkMode: 'local', localPlayerId: 0 });
     },
@@ -322,7 +330,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     startNetworkGame: () => {
       const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
-      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize);
+      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
