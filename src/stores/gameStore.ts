@@ -297,6 +297,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     mapSize: 'standard' as MapSize,
     lobbyError: null,
     vpTarget: 10,
+    pings: [] as Ping[],
 
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
