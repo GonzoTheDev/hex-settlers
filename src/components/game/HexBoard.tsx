@@ -239,15 +239,15 @@ export function HexBoard() {
               const mx = (v1.x + v2.x) / 2;
               const my = (v1.y + v2.y) / 2;
               const dist = Math.sqrt(mx * mx + my * my) || 1;
-              const lx = mx + (mx / dist) * 32;
-              const ly = my + (my / dist) * 32;
+              const lx = mx + (mx / dist) * 32 * scale;
+              const ly = my + (my / dist) * 32 * scale;
               return (
                 <g key={`port-${i}`}>
-                  <line x1={v1.x} y1={v1.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5} strokeDasharray="3,2" opacity={0.5} />
-                  <line x1={v2.x} y1={v2.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5} strokeDasharray="3,2" opacity={0.5} />
-                  <circle cx={lx} cy={ly} r={14} fill="#fff8e1" stroke="#795548" strokeWidth={1.2} />
-                  <text x={lx} y={ly - 2} textAnchor="middle" fontSize={10}>{PORT_ICON[port.type]}</text>
-                  <text x={lx} y={ly + 9} textAnchor="middle" fontSize={7} fontWeight="bold" fill="#5d4037">{port.ratio}:1</text>
+                  <line x1={v1.x} y1={v1.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5 * scale} strokeDasharray="3,2" opacity={0.5} />
+                  <line x1={v2.x} y1={v2.y} x2={lx} y2={ly} stroke="#795548" strokeWidth={1.5 * scale} strokeDasharray="3,2" opacity={0.5} />
+                  <circle cx={lx} cy={ly} r={14 * scale} fill="#fff8e1" stroke="#795548" strokeWidth={1.2 * scale} />
+                  <text x={lx} y={ly - 2 * scale} textAnchor="middle" fontSize={10 * scale}>{PORT_ICON[port.type]}</text>
+                  <text x={lx} y={ly + 9 * scale} textAnchor="middle" fontSize={7 * scale} fontWeight="bold" fill="#5d4037">{port.ratio}:1</text>
                 </g>
               );
             });
@@ -258,7 +258,7 @@ export function HexBoard() {
             <line key={`r-${e.key}`}
               x1={state.vertices[e.v1].x} y1={state.vertices[e.v1].y}
               x2={state.vertices[e.v2].x} y2={state.vertices[e.v2].y}
-              stroke={state.players[e.road!.player].color} strokeWidth={5} strokeLinecap="round" />
+              stroke={state.players[e.road!.player].color} strokeWidth={5 * scale} strokeLinecap="round" />
           ))}
 
           {/* Valid edge targets */}
@@ -269,7 +269,7 @@ export function HexBoard() {
               <line key={`et-${ek}`}
                 x1={state.vertices[edge.v1].x} y1={state.vertices[edge.v1].y}
                 x2={state.vertices[edge.v2].x} y2={state.vertices[edge.v2].y}
-                stroke="#fbbf24" strokeWidth={5} strokeLinecap="round" opacity={0.5}
+                stroke="#fbbf24" strokeWidth={5 * scale} strokeLinecap="round" opacity={0.5}
                 className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onEdgeClick(ek); }} />
             );
           })}
@@ -277,11 +277,11 @@ export function HexBoard() {
           {/* Buildings */}
           {Object.values(state.vertices).filter(v => v.building).map(v => {
             const isCity = v.building!.type === 'city';
-            const s = isCity ? 10 : 7;
+            const s = (isCity ? 10 : 7) * scale;
             return (
               <rect key={`b-${v.key}`} x={v.x - s} y={v.y - s} width={s * 2} height={s * 2}
                 fill={state.players[v.building!.player].color} stroke="#1a1a1a"
-                strokeWidth={isCity ? 2 : 1.5} rx={isCity ? 3 : 2} />
+                strokeWidth={(isCity ? 2 : 1.5) * scale} rx={(isCity ? 3 : 2) * scale} />
             );
           })}
 
@@ -290,15 +290,15 @@ export function HexBoard() {
             const v = state.vertices[vk];
             if (!v) return null;
             return (
-              <circle key={`vt-${vk}`} cx={v.x} cy={v.y} r={8}
-                fill="#fbbf24" stroke="#92400e" strokeWidth={1.5} opacity={0.6}
+              <circle key={`vt-${vk}`} cx={v.x} cy={v.y} r={8 * scale}
+                fill="#fbbf24" stroke="#92400e" strokeWidth={1.5 * scale} opacity={0.6}
                 className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onVertexClick(vk); }} />
             );
           })}
 
           {/* Ghost robber during drag */}
           {robberDrag && (
-            <text x={robberDrag.cx} y={robberDrag.cy} textAnchor="middle" fontSize={24} opacity={0.7} style={{ pointerEvents: 'none' }}>
+            <text x={robberDrag.cx} y={robberDrag.cy} textAnchor="middle" fontSize={24 * scale} opacity={0.7} style={{ pointerEvents: 'none' }}>
               🦹
             </text>
           )}
