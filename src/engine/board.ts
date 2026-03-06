@@ -188,7 +188,25 @@ export function buildTopology(hexes: HexTile[], size: number) {
   return { vertices, edges };
 }
 
-function assignPorts(vertices: Record<string, VertexData>, edges: Record<string, EdgeData>) {
+const PORT_COUNTS: Record<MapSize, number> = {
+  small: 5,
+  standard: 9,
+  large: 12,
+  huge: 15,
+  enormous: 18,
+};
+
+function getPortTypes(count: number): { type: 'generic' | ResourceType; ratio: number }[] {
+  const resources: ('generic' | ResourceType)[] = ['wood', 'wheat', 'sheep', 'brick', 'ore'];
+  const ports: { type: 'generic' | ResourceType; ratio: number }[] = [];
+  // Always include one of each resource port
+  for (const r of resources) ports.push({ type: r, ratio: 2 });
+  // Fill the rest with generic 3:1
+  while (ports.length < count) ports.push({ type: 'generic', ratio: 3 });
+  return shuffle(ports);
+}
+
+function assignPorts(vertices: Record<string, VertexData>, edges: Record<string, EdgeData>, mapSize: MapSize = 'standard') {
   const coastal = Object.values(edges).filter(e => e.isCoast);
   coastal.sort((a, b) => {
     const ma = { x: (vertices[a.v1].x + vertices[a.v2].x) / 2, y: (vertices[a.v1].y + vertices[a.v2].y) / 2 };
@@ -196,15 +214,11 @@ function assignPorts(vertices: Record<string, VertexData>, edges: Record<string,
     return Math.atan2(ma.y, ma.x) - Math.atan2(mb.y, mb.x);
   });
 
-  const portTypes = shuffle<{ type: 'generic' | ResourceType; ratio: number }>([
-    { type: 'generic', ratio: 3 }, { type: 'generic', ratio: 3 },
-    { type: 'generic', ratio: 3 }, { type: 'generic', ratio: 3 },
-    { type: 'wood', ratio: 2 }, { type: 'wheat', ratio: 2 },
-    { type: 'sheep', ratio: 2 }, { type: 'brick', ratio: 2 }, { type: 'ore', ratio: 2 },
-  ]);
+  const portCount = PORT_COUNTS[mapSize];
+  const portTypes = getPortTypes(portCount);
 
-  const step = coastal.length / 9;
-  for (let i = 0; i < 9; i++) {
+  const step = coastal.length / portCount;
+  for (let i = 0; i < portCount; i++) {
     const edge = coastal[Math.floor(i * step)];
     const port = portTypes[i];
     vertices[edge.v1].port = port;
