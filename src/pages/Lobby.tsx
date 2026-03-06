@@ -230,6 +230,7 @@ const Lobby = () => {
               <div className="space-y-1 text-xs text-muted-foreground">
                 {store.mapSize && <p>🗺️ Map: {MAP_SIZE_OPTIONS.find(o => o.value === store.mapSize)?.label ?? store.mapSize}</p>}
                 {store.turnTimerSeconds && <p>⏱ Turn timer: {store.turnTimerSeconds >= 60 ? `${store.turnTimerSeconds / 60}m` : `${store.turnTimerSeconds}s`}</p>}
+                <p>🏆 Victory: {store.vpTarget} VP</p>
               </div>
             )}
 
