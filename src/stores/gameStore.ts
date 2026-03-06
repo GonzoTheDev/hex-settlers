@@ -121,7 +121,14 @@ export const useGameStore = create<GameStore>()((set, get) => {
       case 'playYearOfPlenty': ns = Engine.playYearOfPlenty(state, pid, intent.r1, intent.r2); break;
       case 'playMonopoly': ns = Engine.playMonopoly(state, pid, intent.resource); break;
       case 'bankTrade': ns = Engine.bankTrade(state, pid, intent.give, intent.recv); break;
-      case 'endTurn': if (state.currentPlayer === pid) ns = Engine.endTurn(state); break;
+      case 'endTurn': if (state.currentPlayer === pid && (state.phase === 'main' || state.phase === 'roll')) {
+        let cur = state;
+        if (cur.phase === 'roll') {
+          cur = Engine.rollDice(cur);
+          if (cur.phase !== 'main') { ns = cur; break; }
+        }
+        ns = Engine.endTurn(cur);
+      } break;
       case 'moveRobber': ns = Engine.moveRobber(state, intent.hexKey, intent.fromHexKey); break;
       case 'claimDesertReward': ns = Engine.claimDesertReward(state, pid, intent.resource); break;
       case 'submitDiscard': ns = Engine.discardHalf(state, pid, intent.cards); break;
