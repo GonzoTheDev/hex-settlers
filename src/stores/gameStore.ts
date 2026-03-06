@@ -38,6 +38,7 @@ interface GameStore {
   setLobbyTimerSeconds: (seconds: number | null) => void;
   setLobbyPlayerColor: (playerIndex: number, color: string) => void;
   setMapSize: (size: MapSize) => void;
+  setVpTarget: (vp: number) => void;
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
   onHexClick: (key: string, fromHexKey?: string) => void;
