@@ -204,6 +204,25 @@ const Lobby = () => {
                     ))}
                   </div>
                 </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-card-foreground block">🏆 Victory Points</label>
+                  <div className="flex flex-wrap gap-1.5 justify-center">
+                    {VP_OPTIONS.map(vp => (
+                      <Button
+                        key={vp}
+                        variant={store.vpTarget === vp ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => {
+                          store.setVpTarget(vp);
+                          store.session?.send('lobby_vp_target', { vpTarget: vp });
+                        }}
+                      >
+                        {vp}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               </>
             )}
 
