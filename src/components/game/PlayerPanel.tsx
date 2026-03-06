@@ -26,7 +26,7 @@ export function PlayerPanel() {
 
   return (
     <div className="space-y-2">
-      {state.players.map(p => {
+      {(state.turnOrder.length > 0 ? state.turnOrder.map(id => state.players[id]) : state.players).map(p => {
         const active = p.id === state.currentPlayer;
         const isMe = isLocal || p.id === localPlayerId;
         const vp = isMe ? getVictoryPoints(state, p.id) : getPublicVictoryPoints(state, p.id);

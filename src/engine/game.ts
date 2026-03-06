@@ -172,6 +172,7 @@ export function placeSetupRoad(state: GameState, ek: string): GameState {
     s.phase = 'roll';
     s.currentPlayer = s.turnOrder[0];
     s.turnNumber = 1;
+    if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
     s.log = [...s.log, 'Setup complete! Game begins.'];
   } else {
     const idx = s.setupRound === 1 ? s.setupIndex : n - 1 - s.setupIndex;
