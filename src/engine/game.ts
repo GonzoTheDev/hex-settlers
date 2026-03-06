@@ -384,9 +384,12 @@ export function buildCity(state: GameState, playerId: number, vk: string): GameS
 
 export function buyDevCard(state: GameState, playerId: number): GameState {
   if (state.phase === 'finished') return state;
-  if (state.devCardDeck.length === 0) return state;
   const s = deepClone(state);
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, BUILD_COSTS.dev_card);
+  // Refill deck if empty (unlimited dev cards with same odds)
+  if (s.devCardDeck.length === 0) {
+    s.devCardDeck = shuffleArray([...DEV_CARD_DECK]);
+  }
   const card = s.devCardDeck.pop()!;
   s.players[playerId].devCards.push(card);
   s.players[playerId].devCardsBoughtThisTurn.push(card);
