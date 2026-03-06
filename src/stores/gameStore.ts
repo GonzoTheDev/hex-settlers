@@ -289,7 +289,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     startGame: (names, colors, timerSeconds, mapSize) => {
       const ms = mapSize ?? get().mapSize;
-      const state = Engine.createGame(names, colors, timerSeconds, ms);
+      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget);
       const dm = deriveModeForLocal(state);
       set({ state, ...dm, networkMode: 'local', localPlayerId: 0 });
     },
