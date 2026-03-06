@@ -266,9 +266,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
     tradeOffer: null, turnTimerSeconds: null as number | null,
     mapSize: 'standard' as MapSize,
     lobbyError: null,
+    vpTarget: 10,
 
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
+    setVpTarget: (vp) => set({ vpTarget: vp }),
 
     setLobbyPlayerColor: (playerIndex, color) => {
       const { lobbyPlayers, networkMode, session } = get();
