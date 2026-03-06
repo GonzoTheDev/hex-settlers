@@ -195,7 +195,7 @@ export function rollDice(state: GameState): GameState {
   s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled ${roll} (${d1}+${d2})`];
 
   if (roll === 7) {
-    const discardPlayers = s.players.filter(p => totalResources(p.resources) > 7).map(p => p.id);
+    const discardPlayers = s.players.filter(p => !p.resigned && totalResources(p.resources) > 7).map(p => p.id);
     if (discardPlayers.length > 0) {
       s.pendingDiscards = discardPlayers;
       s.phase = 'robber_discard';
@@ -220,6 +220,7 @@ function distributeResources(state: GameState, roll: number) {
     for (const v of Object.values(state.vertices)) {
       const hk = `${hex.q},${hex.r}`;
       if (!v.building || !v.adjacentHexKeys.includes(hk)) continue;
+      if (state.players[v.building.player].resigned) continue;
       const amt = v.building.type === 'city' ? 2 : 1;
       state.players[v.building.player].resources[res] += amt;
       if (!gains[v.building.player]) gains[v.building.player] = {};

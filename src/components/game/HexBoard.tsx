@@ -1,7 +1,7 @@
 import React, { useCallback, useState, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
 import { hexCenter, hexPolygonPoints } from '@/engine/board';
-import { playBuild } from '@/lib/sounds';
+import { playBuild, playPing } from '@/lib/sounds';
 
 const TERRAIN_COLORS: Record<string, string> = {
   forest: '#2d6a30', fields: '#dbb340', pasture: '#7ec850',
@@ -13,6 +13,15 @@ const TERRAIN_EMOJI: Record<string, string> = {
 };
 const PROB_DOTS: Record<number, number> = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
 
+interface Ping {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+}
+
+let pingIdCounter = 0;
+
 export function HexBoard() {
   const state = useGameStore(s => s.state);
   const mode = useGameStore(s => s.mode);
@@ -20,19 +29,26 @@ export function HexBoard() {
   const onVertexClick = useGameStore(s => s.onVertexClick);
   const onEdgeClick = useGameStore(s => s.onEdgeClick);
   const onHexClick = useGameStore(s => s.onHexClick);
+  const networkMode = useGameStore(s => s.networkMode);
+  const localPlayerId = useGameStore(s => s.localPlayerId);
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragging = useRef(false);
   const last = useRef({ x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement>(null);
+  const dragMoved = useRef(false);
 
   // Robber drag state
   const [robberDrag, setRobberDrag] = useState<{ fromHex: string; cx: number; cy: number } | null>(null);
 
+  // Ping state
+  const [pings, setPings] = useState<Ping[]>([]);
+
   const isVertexMode = ['setup_settlement', 'place_settlement', 'place_city'].includes(mode);
   const isEdgeMode = ['setup_road', 'place_road', 'road_building'].includes(mode);
   const isHexMode = mode === 'move_robber';
+  const isInteractiveMode = isVertexMode || isEdgeMode || isHexMode;
 
   const clampPan = useCallback((p: { x: number; y: number }, z: number) => {
     const maxPan = 200 + 300 * z;
@@ -62,6 +78,19 @@ export function HexBoard() {
     };
   }, [pan, zoom]);
 
+  const addPing = useCallback((contentX: number, contentY: number) => {
+    if (!state) return;
+    const playerColor = networkMode === 'local'
+      ? state.players[state.currentPlayer]?.color ?? '#fbbf24'
+      : state.players[localPlayerId]?.color ?? '#fbbf24';
+    const id = ++pingIdCounter;
+    setPings(prev => [...prev, { id, x: contentX, y: contentY, color: playerColor }]);
+    playPing();
+    setTimeout(() => {
+      setPings(prev => prev.filter(p => p.id !== id));
+    }, 1500);
+  }, [state, networkMode, localPlayerId]);
+
   const onWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
     setZoom(z => {
@@ -71,7 +100,11 @@ export function HexBoard() {
     });
   }, [clampPan]);
 
-  const startDrag = useCallback((x: number, y: number) => { dragging.current = true; last.current = { x, y }; }, []);
+  const startDrag = useCallback((x: number, y: number) => {
+    dragging.current = true;
+    dragMoved.current = false;
+    last.current = { x, y };
+  }, []);
 
   const moveDrag = useCallback((clientX: number, clientY: number) => {
     // Handle robber drag
@@ -86,6 +119,7 @@ export function HexBoard() {
     const prev = screenToSvg(last.current.x, last.current.y);
     const dx = curr.x - prev.x;
     const dy = curr.y - prev.y;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) dragMoved.current = true;
     setPan(p => clampPan({ x: p.x - dx, y: p.y - dy }, zoom));
     last.current = { x: clientX, y: clientY };
   }, [zoom, clampPan, screenToSvg, svgToContent, robberDrag]);
@@ -105,10 +139,19 @@ export function HexBoard() {
         onHexClick(nearest, robberDrag.fromHex);
       }
       setRobberDrag(null);
+      dragging.current = false;
       return;
     }
+
+    // Double-click/tap ping handled separately; here handle single click ping
+    if (!dragMoved.current && !isInteractiveMode && clientX !== undefined && clientY !== undefined) {
+      const svgPos = screenToSvg(clientX, clientY);
+      const content = svgToContent(svgPos.x, svgPos.y);
+      addPing(content.x, content.y);
+    }
+
     dragging.current = false;
-  }, [robberDrag, state, onHexClick]);
+  }, [robberDrag, state, onHexClick, isInteractiveMode, screenToSvg, svgToContent, addPing]);
 
   const handleRobberDown = useCallback((e: React.MouseEvent | React.TouchEvent, hexKey: string) => {
     e.stopPropagation();
@@ -132,7 +175,7 @@ export function HexBoard() {
 
   if (!state) return null;
   const size = state.hexSize;
-  const scale = size / 50; // scale factor relative to standard hex size
+  const scale = size / 50;
   const bgSize = 4000;
 
   return (
@@ -302,6 +345,23 @@ export function HexBoard() {
               🦹
             </text>
           )}
+
+          {/* Pings */}
+          {pings.map(ping => (
+            <g key={ping.id} style={{ pointerEvents: 'none' }}>
+              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill={ping.color} opacity={0.9}>
+                <animate attributeName="r" from={4 * scale} to={25 * scale} dur="1.5s" fill="freeze" />
+                <animate attributeName="opacity" from="0.9" to="0" dur="1.5s" fill="freeze" />
+              </circle>
+              <circle cx={ping.x} cy={ping.y} r={2 * scale} fill={ping.color}>
+                <animate attributeName="opacity" from="1" to="0" dur="1.5s" fill="freeze" />
+              </circle>
+              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill="none" stroke={ping.color} strokeWidth={1.5 * scale} opacity={0.7}>
+                <animate attributeName="r" from={4 * scale} to={18 * scale} dur="0.8s" fill="freeze" />
+                <animate attributeName="opacity" from="0.7" to="0" dur="0.8s" fill="freeze" />
+              </circle>
+            </g>
+          ))}
         </g>
       </svg>
       {(zoom !== 1 || pan.x !== 0 || pan.y !== 0) && (

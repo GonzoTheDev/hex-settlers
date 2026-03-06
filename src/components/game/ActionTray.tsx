@@ -17,7 +17,7 @@ export function ActionTray() {
   const mode = useGameStore(s => s.mode);
   const networkMode = useGameStore(s => s.networkMode);
   const localPlayerId = useGameStore(s => s.localPlayerId);
-  const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget, resign, claimDesertReward } = useGameStore();
+  const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget, claimDesertReward } = useGameStore();
   const [showBankTrade, setShowBankTrade] = useState(false);
   const [showPlayerTrade, setShowPlayerTrade] = useState(false);
   const [showDev, setShowDev] = useState(false);
@@ -138,12 +138,6 @@ export function ActionTray() {
         .map(id => <DiscardDialog key={id} playerId={id} />)}
 
       <TradeOfferBanner />
-
-      {state.phase !== 'finished' && !myPlayer.resigned && (
-        <Button variant="ghost" size="sm" className="w-full text-destructive hover:text-destructive" onClick={() => {
-          if (confirm('Are you sure you want to resign?')) resign();
-        }}>🏳️ Resign</Button>
-      )}
 
       {showBankTrade && <TradeDialog onClose={() => setShowBankTrade(false)} />}
       {showPlayerTrade && <PlayerTradeDialog onClose={() => setShowPlayerTrade(false)} />}
