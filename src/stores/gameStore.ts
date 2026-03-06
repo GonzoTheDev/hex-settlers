@@ -645,5 +645,27 @@ export const useGameStore = create<GameStore>()((set, get) => {
       set({ state: ns, ...dm });
       session?.send('state_update', ns);
     },
+
+    addPing: (x: number, y: number) => {
+      const { state, networkMode, localPlayerId, session } = get();
+      if (!state) return;
+      const playerColor = networkMode === 'local'
+        ? state.players[state.currentPlayer]?.color ?? '#fbbf24'
+        : state.players[localPlayerId]?.color ?? '#fbbf24';
+      const id = Date.now() + Math.random();
+      const ping: Ping = { id, x, y, color: playerColor };
+
+      // Add locally
+      set(s => ({ pings: [...s.pings, ping] }));
+      playPing();
+      setTimeout(() => {
+        set(s => ({ pings: s.pings.filter(p => p.id !== id) }));
+      }, 1500);
+
+      // Broadcast to others
+      if (session && networkMode !== 'local') {
+        session.send('ping', ping);
+      }
+    },
   };
 });
