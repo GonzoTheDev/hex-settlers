@@ -12,7 +12,9 @@ const Game = () => {
   const state = useGameStore(s => s.state);
   const roomCode = useGameStore(s => s.roomCode);
   const networkMode = useGameStore(s => s.networkMode);
+  const localPlayerId = useGameStore(s => s.localPlayerId);
   const leaveRoom = useGameStore(s => s.leaveRoom);
+  const resign = useGameStore(s => s.resign);
   const navigate = useNavigate();
 
   if (!state) {
@@ -31,6 +33,8 @@ const Game = () => {
     navigate('/');
   };
 
+  const myPlayer = networkMode === 'local' ? state.players[state.currentPlayer] : state.players[localPlayerId];
+  const showResign = state.phase !== 'finished' && !myPlayer?.resigned;
   const isMapVote = state.phase === 'map_vote';
 
   return (
@@ -42,7 +46,14 @@ const Game = () => {
       <div className="lg:w-80 w-full lg:h-screen overflow-y-auto border-l border-border bg-card/30 p-3 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-lg text-foreground">⬡ Hex Settlers</h2>
-          <Button variant="ghost" size="sm" onClick={handleLeave}>← Leave</Button>
+          <div className="flex items-center gap-1">
+            {showResign && (
+              <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => {
+                if (confirm('Are you sure you want to resign?')) resign();
+              }}>🏳️ Resign</Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={handleLeave}>← Leave</Button>
+          </div>
         </div>
 
         {roomCode && (
