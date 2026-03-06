@@ -329,17 +329,12 @@ export function HexBoard() {
           {/* Pings */}
           {pings.map(ping => (
             <g key={ping.id} style={{ pointerEvents: 'none' }}>
-              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill={ping.color} opacity={0.9}>
-                <animate attributeName="r" from={4 * scale} to={25 * scale} dur="1.5s" fill="freeze" />
-                <animate attributeName="opacity" from="0.9" to="0" dur="1.5s" fill="freeze" />
-              </circle>
-              <circle cx={ping.x} cy={ping.y} r={2 * scale} fill={ping.color}>
-                <animate attributeName="opacity" from="1" to="0" dur="1.5s" fill="freeze" />
-              </circle>
-              <circle cx={ping.x} cy={ping.y} r={4 * scale} fill="none" stroke={ping.color} strokeWidth={1.5 * scale} opacity={0.7}>
-                <animate attributeName="r" from={4 * scale} to={18 * scale} dur="0.8s" fill="freeze" />
-                <animate attributeName="opacity" from="0.7" to="0" dur="0.8s" fill="freeze" />
-              </circle>
+              <circle cx={ping.x} cy={ping.y} fill={ping.color}
+                style={{ animation: 'ping-ripple 1.5s ease-out forwards' }} />
+              <circle cx={ping.x} cy={ping.y} r={2 * scale} fill={ping.color}
+                style={{ animation: 'ping-dot 1.5s ease-out forwards' }} />
+              <circle cx={ping.x} cy={ping.y} fill="none" stroke={ping.color} strokeWidth={1.5 * scale}
+                style={{ animation: 'ping-ring 0.8s ease-out forwards' }} />
             </g>
           ))}
         </g>
