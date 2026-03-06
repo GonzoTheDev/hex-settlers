@@ -48,6 +48,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     roadBuildingLeft: 0, hexSize: size,
     turnTimerSeconds: turnTimerSeconds ?? null, turnStartedAt: null,
     mapSize, mapVotes: {}, mapVoteComplete: false,
+    turnOrder: playerNames.map((_, i) => i),
   };
 }
 
@@ -67,15 +68,11 @@ function rollForTurnOrder(state: GameState) {
     state.log = [...state.log, `🎲 ${state.players[r.playerId].name} rolled ${r.total} (${r.d1}+${r.d2})`];
   }
 
-  // Reorder players array
-  const newPlayers = rolls.map((r, newIdx) => ({
-    ...state.players[r.playerId],
-    id: newIdx,
-  }));
-  state.players = newPlayers;
-  state.currentPlayer = 0;
+  // Set turn order without reordering the players array
+  state.turnOrder = rolls.map(r => r.playerId);
+  state.currentPlayer = state.turnOrder[0];
 
-  state.log = [...state.log, `📋 Turn order: ${state.players.map(p => p.name).join(' → ')}`];
+  state.log = [...state.log, `📋 Turn order: ${state.turnOrder.map(id => state.players[id].name).join(' → ')}`];
 }
 
 export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'reroll'): GameState {
@@ -113,7 +110,8 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
 
 export function getSetupPlayer(state: GameState): number {
   const n = state.players.length;
-  return state.setupRound === 1 ? state.setupIndex : n - 1 - state.setupIndex;
+  const idx = state.setupRound === 1 ? state.setupIndex : n - 1 - state.setupIndex;
+  return state.turnOrder[idx];
 }
 
 export function getValidSetupVertices(state: GameState): string[] {
@@ -168,15 +166,16 @@ export function placeSetupRoad(state: GameState, ek: string): GameState {
   if (s.setupRound === 1 && s.setupIndex >= n) {
     s.setupRound = 2;
     s.setupIndex = 0;
-    s.currentPlayer = n - 1;
+    s.currentPlayer = s.turnOrder[n - 1];
     s.phase = 'setup_settlement';
   } else if (s.setupRound === 2 && s.setupIndex >= n) {
     s.phase = 'roll';
-    s.currentPlayer = 0;
+    s.currentPlayer = s.turnOrder[0];
     s.turnNumber = 1;
     s.log = [...s.log, 'Setup complete! Game begins.'];
   } else {
-    s.currentPlayer = s.setupRound === 1 ? s.setupIndex : n - 1 - s.setupIndex;
+    const idx = s.setupRound === 1 ? s.setupIndex : n - 1 - s.setupIndex;
+    s.currentPlayer = s.turnOrder[idx];
     s.phase = 'setup_settlement';
   }
 
@@ -491,11 +490,13 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
 export function endTurn(state: GameState): GameState {
   if (state.phase === 'finished') return state;
   const s = deepClone(state);
-  let next = (s.currentPlayer + 1) % s.players.length;
-  while (s.players[next].resigned && next !== s.currentPlayer) {
-    next = (next + 1) % s.players.length;
+  const order = s.turnOrder;
+  const curIdx = order.indexOf(s.currentPlayer);
+  let nextIdx = (curIdx + 1) % order.length;
+  while (s.players[order[nextIdx]].resigned && order[nextIdx] !== s.currentPlayer) {
+    nextIdx = (nextIdx + 1) % order.length;
   }
-  s.currentPlayer = next;
+  s.currentPlayer = order[nextIdx];
   s.phase = 'roll';
   s.dice = null;
   s.turnNumber++;
@@ -650,11 +651,13 @@ export function resignPlayer(state: GameState, playerId: number): GameState {
   
   if (s.currentPlayer === playerId) {
     s.dice = null;
-    let next = (s.currentPlayer + 1) % s.players.length;
-    while (s.players[next].resigned && next !== playerId) {
-      next = (next + 1) % s.players.length;
+    const order = s.turnOrder;
+    const curIdx = order.indexOf(s.currentPlayer);
+    let nextIdx = (curIdx + 1) % order.length;
+    while (s.players[order[nextIdx]].resigned && order[nextIdx] !== playerId) {
+      nextIdx = (nextIdx + 1) % order.length;
     }
-    s.currentPlayer = next;
+    s.currentPlayer = order[nextIdx];
     s.phase = 'roll';
   }
   
