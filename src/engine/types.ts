@@ -84,6 +84,8 @@ export interface GameState {
   hexSize: number;
   turnTimerSeconds: number | null;
   turnStartedAt: number | null;
+  turnTimerPausedAt: number | null;
+  rolledDoubles: boolean;
   mapSize: MapSize;
   mapVotes: Record<number, 'keep' | 'reroll'>;
   mapVoteComplete: boolean;
