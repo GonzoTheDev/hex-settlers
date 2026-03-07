@@ -66,9 +66,16 @@ Deno.serve(async (req) => {
       const geo = await getGeoInfo(ip)
       const { data: visitor } = await supabase.from('known_visitors').select('visit_count').eq('ip_address', ip).maybeSingle()
 
-      if (game_session_id) {
+      // Look up game session by room_code if no game_session_id provided
+      let gsId = game_session_id
+      if (!gsId && body.room_code) {
+        const { data: gs } = await supabase.from('game_sessions').select('id').eq('room_code', body.room_code).order('created_at', { ascending: false }).limit(1).maybeSingle()
+        gsId = gs?.id
+      }
+
+      if (gsId) {
         await supabase.from('player_sessions').insert({
-          game_session_id,
+          game_session_id: gsId,
           player_name,
           ip_address: ip,
           city: geo.city,
@@ -79,8 +86,8 @@ Deno.serve(async (req) => {
         })
 
         // Update player count
-        const { data: players } = await supabase.from('player_sessions').select('id').eq('game_session_id', game_session_id)
-        await supabase.from('game_sessions').update({ player_count: players?.length ?? 0 }).eq('id', game_session_id)
+        const { data: players } = await supabase.from('player_sessions').select('id').eq('game_session_id', gsId)
+        await supabase.from('game_sessions').update({ player_count: players?.length ?? 0 }).eq('id', gsId)
       }
 
       return json({ ip })
