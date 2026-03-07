@@ -517,20 +517,35 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
 export function endTurn(state: GameState): GameState {
   if (state.phase === 'finished') return state;
   const s = deepClone(state);
-  const order = s.turnOrder;
-  const curIdx = order.indexOf(s.currentPlayer);
-  let nextIdx = (curIdx + 1) % order.length;
-  while (s.players[order[nextIdx]].resigned && order[nextIdx] !== s.currentPlayer) {
-    nextIdx = (nextIdx + 1) % order.length;
+  
+  const gotDoubles = s.rolledDoubles;
+  s.rolledDoubles = false;
+  
+  if (gotDoubles) {
+    // Doubles: same player rolls again
+    s.phase = 'roll';
+    s.dice = null;
+    s.players.forEach(p => { p.devCardsBoughtThisTurn = []; p.devCardPlayedThisTurn = false; });
+    s.roadBuildingLeft = 0;
+    s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled doubles — extra turn!`];
+    if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
+  } else {
+    const order = s.turnOrder;
+    const curIdx = order.indexOf(s.currentPlayer);
+    let nextIdx = (curIdx + 1) % order.length;
+    while (s.players[order[nextIdx]].resigned && order[nextIdx] !== s.currentPlayer) {
+      nextIdx = (nextIdx + 1) % order.length;
+    }
+    s.currentPlayer = order[nextIdx];
+    s.phase = 'roll';
+    s.dice = null;
+    s.turnNumber++;
+    s.players.forEach(p => { p.devCardsBoughtThisTurn = []; p.devCardPlayedThisTurn = false; });
+    s.roadBuildingLeft = 0;
+    s.log = [...s.log, `${s.players[s.currentPlayer].name}'s turn`];
+    if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
   }
-  s.currentPlayer = order[nextIdx];
-  s.phase = 'roll';
-  s.dice = null;
-  s.turnNumber++;
-  s.players.forEach(p => { p.devCardsBoughtThisTurn = []; p.devCardPlayedThisTurn = false; });
-  s.roadBuildingLeft = 0;
-  s.log = [...s.log, `${s.players[s.currentPlayer].name}'s turn`];
-  if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
+  
   checkWinner(s);
   return s;
 }
