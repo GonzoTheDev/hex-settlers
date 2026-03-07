@@ -71,6 +71,7 @@ interface GameStore {
   resign: () => void;
   voteMap: (vote: 'keep' | 'reroll') => void;
   addPing: (x: number, y: number) => void;
+  spectateRoom: (code: string) => Promise<void>;
 }
 
   let pingTimestamps: number[] = [];
