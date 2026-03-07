@@ -4,6 +4,7 @@ import { PLAYER_COLORS } from '../engine/types';
 import * as Engine from '../engine/game';
 import { GameSession, generateCode } from '../network/session';
 import { playPing } from '../lib/sounds';
+import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
 
