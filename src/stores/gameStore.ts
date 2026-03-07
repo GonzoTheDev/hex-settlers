@@ -238,9 +238,6 @@ interface GameStore {
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
           store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
-          // Track player join
-          const gsId = get().gameSessionId;
-          if (gsId) trackPlayerJoined(gsId, data.name, data.clientId);
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
@@ -364,6 +361,8 @@ interface GameStore {
       await session.connect();
       set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null });
       session.send('join_request', { name: playerName, clientId: cid });
+      // Track this player's join from their own browser (so IP is theirs)
+      trackPlayerJoined(code, playerName, cid);
       
       // Wait for response - if no lobby_update within 5 seconds, lobby doesn't exist
       const timeout = setTimeout(() => {

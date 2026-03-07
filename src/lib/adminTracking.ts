@@ -25,8 +25,8 @@ export async function trackGameCreated(roomCode: string, hostName: string, mapSi
   return result?.game_session_id ?? null;
 }
 
-export async function trackPlayerJoined(gameSessionId: string, playerName: string, clientId?: string) {
-  await callCheckin({ action: 'join_game', game_session_id: gameSessionId, player_name: playerName, client_id: clientId });
+export async function trackPlayerJoined(roomCode: string, playerName: string, clientId?: string) {
+  await callCheckin({ action: 'join_game', room_code: roomCode, player_name: playerName, client_id: clientId });
 }
 
 export async function updateGameStatus(gameSessionId: string, status: string, opts?: { playerCount?: number; winnerName?: string }) {
