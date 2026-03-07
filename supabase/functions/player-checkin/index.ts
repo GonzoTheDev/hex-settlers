@@ -1,0 +1,129 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
+}
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders })
+
+  const supabase = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+  )
+
+  try {
+    const body = await req.json()
+    const { action, room_code, player_name, host_name, player_count, map_size, client_id, game_session_id, status, winner_name } = body
+
+    // Get client IP from headers
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() 
+      || req.headers.get('cf-connecting-ip')
+      || req.headers.get('x-real-ip')
+      || 'unknown'
+
+    if (action === 'check_ban') {
+      const { data } = await supabase.from('blocked_ips').select('id').eq('ip_address', ip).maybeSingle()
+      return json({ banned: !!data, ip })
+    }
+
+    if (action === 'create_game') {
+      // Create game session
+      const { data, error } = await supabase.from('game_sessions').insert({
+        room_code, host_name, player_count: 1, map_size, status: 'lobby'
+      }).select().single()
+      if (error) return json({ error: error.message }, 500)
+
+      // Track visitor
+      await trackVisitor(supabase, ip)
+
+      // Add host as player session
+      const geo = await getGeoInfo(ip)
+      const { data: visitor } = await supabase.from('known_visitors').select('visit_count').eq('ip_address', ip).maybeSingle()
+
+      await supabase.from('player_sessions').insert({
+        game_session_id: data.id,
+        player_name: host_name,
+        ip_address: ip,
+        city: geo.city,
+        region: geo.region,
+        country: geo.country,
+        is_returning: (visitor?.visit_count ?? 0) > 1,
+        client_id,
+      })
+
+      return json({ game_session_id: data.id, ip })
+    }
+
+    if (action === 'join_game') {
+      // Track visitor
+      await trackVisitor(supabase, ip)
+      const geo = await getGeoInfo(ip)
+      const { data: visitor } = await supabase.from('known_visitors').select('visit_count').eq('ip_address', ip).maybeSingle()
+
+      if (game_session_id) {
+        await supabase.from('player_sessions').insert({
+          game_session_id,
+          player_name,
+          ip_address: ip,
+          city: geo.city,
+          region: geo.region,
+          country: geo.country,
+          is_returning: (visitor?.visit_count ?? 0) > 1,
+          client_id,
+        })
+
+        // Update player count
+        const { data: players } = await supabase.from('player_sessions').select('id').eq('game_session_id', game_session_id)
+        await supabase.from('game_sessions').update({ player_count: players?.length ?? 0 }).eq('id', game_session_id)
+      }
+
+      return json({ ip })
+    }
+
+    if (action === 'update_game') {
+      if (game_session_id) {
+        const updates: Record<string, unknown> = {}
+        if (status) updates.status = status
+        if (status === 'playing') updates.started_at = new Date().toISOString()
+        if (status === 'finished') {
+          updates.ended_at = new Date().toISOString()
+          if (winner_name) updates.winner_name = winner_name
+        }
+        if (player_count !== undefined) updates.player_count = player_count
+        await supabase.from('game_sessions').update(updates).eq('id', game_session_id)
+      }
+      return json({ success: true })
+    }
+
+    return json({ error: 'Unknown action' }, 400)
+  } catch (e) {
+    return json({ error: e.message }, 500)
+  }
+})
+
+async function trackVisitor(supabase: ReturnType<typeof createClient>, ip: string) {
+  const { data } = await supabase.from('known_visitors').select('id, visit_count').eq('ip_address', ip).maybeSingle()
+  if (data) {
+    await supabase.from('known_visitors').update({ last_seen_at: new Date().toISOString(), visit_count: data.visit_count + 1 }).eq('id', data.id)
+  } else {
+    await supabase.from('known_visitors').insert({ ip_address: ip })
+  }
+}
+
+async function getGeoInfo(ip: string): Promise<{ city: string; region: string; country: string }> {
+  try {
+    if (ip === 'unknown' || ip === '127.0.0.1') return { city: 'Unknown', region: 'Unknown', country: 'Unknown' }
+    const res = await fetch(`http://ip-api.com/json/${ip}?fields=city,regionName,country`)
+    if (res.ok) {
+      const data = await res.json()
+      return { city: data.city || 'Unknown', region: data.regionName || 'Unknown', country: data.country || 'Unknown' }
+    }
+  } catch {}
+  return { city: 'Unknown', region: 'Unknown', country: 'Unknown' }
+}

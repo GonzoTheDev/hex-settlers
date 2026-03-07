@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { HexBoard } from '@/components/game/HexBoard';
 import { PlayerPanel } from '@/components/game/PlayerPanel';
 import { ActionTray } from '@/components/game/ActionTray';
@@ -6,7 +6,7 @@ import { GameLog } from '@/components/game/GameLog';
 import { BuildCostsCard } from '@/components/game/BuildCostsCard';
 import { MapVoteBanner } from '@/components/game/MapVoteBanner';
 import { useGameStore } from '@/stores/gameStore';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 
@@ -15,11 +15,22 @@ const Game = () => {
   const roomCode = useGameStore(s => s.roomCode);
   const networkMode = useGameStore(s => s.networkMode);
   const localPlayerId = useGameStore(s => s.localPlayerId);
+  const isSpectator = useGameStore(s => s.isSpectator);
   const leaveRoom = useGameStore(s => s.leaveRoom);
   const resign = useGameStore(s => s.resign);
+  const spectateRoom = useGameStore(s => s.spectateRoom);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
   const [mobilePanel, setMobilePanel] = useState<'actions' | 'players' | 'log' | null>('actions');
+
+  // Handle spectate query param
+  useEffect(() => {
+    const spectateCode = searchParams.get('spectate');
+    if (spectateCode && !state && !roomCode) {
+      spectateRoom(spectateCode);
+    }
+  }, [searchParams, state, roomCode, spectateRoom]);
 
   if (!state) {
     return (
@@ -37,8 +48,8 @@ const Game = () => {
     navigate('/');
   };
 
-  const myPlayer = networkMode === 'local' ? state.players[state.currentPlayer] : state.players[localPlayerId];
-  const showResign = state.phase !== 'finished' && !myPlayer?.resigned;
+  const myPlayer = isSpectator ? null : (networkMode === 'local' ? state.players[state.currentPlayer] : state.players[localPlayerId]);
+  const showResign = !isSpectator && state.phase !== 'finished' && !myPlayer?.resigned;
   const isMapVote = state.phase === 'map_vote';
 
   const sidebarContent = (
@@ -57,18 +68,24 @@ const Game = () => {
         </div>
       )}
 
-      {roomCode && (
+      {isSpectator && (
+        <div className="bg-muted border border-border rounded-lg px-3 py-1.5 text-center">
+          <span className="text-xs font-medium text-muted-foreground">👁️ Spectating</span>
+        </div>
+      )}
+
+      {roomCode && !isSpectator && (
         <div className="bg-accent/10 border border-accent/30 rounded-lg px-3 py-1.5 text-center">
           <span className="text-xs text-muted-foreground">Room: </span>
           <span className="font-mono font-bold tracking-widest text-accent">{roomCode}</span>
         </div>
       )}
 
-      {isMapVote ? (
+      {!isSpectator && (isMapVote ? (
         <MapVoteBanner />
       ) : (
         <ActionTray />
-      )}
+      ))}
       <PlayerPanel />
       <GameLog />
     </>

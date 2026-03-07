@@ -1,1 +1,7 @@
 project_id = "tjvhmedsiaprlozqnehc"
+
+[functions.admin]
+verify_jwt = false
+
+[functions.player-checkin]
+verify_jwt = false

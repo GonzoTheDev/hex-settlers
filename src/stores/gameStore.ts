@@ -4,6 +4,7 @@ import { PLAYER_COLORS } from '../engine/types';
 import * as Engine from '../engine/game';
 import { GameSession, generateCode } from '../network/session';
 import { playPing } from '../lib/sounds';
+import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
 
@@ -38,7 +39,8 @@ interface GameStore {
   vpTarget: number;
   lobbyError: string | null;
   pings: Ping[];
-
+  gameSessionId: string | null;
+  isSpectator: boolean;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
   joinRoom: (code: string, playerName: string) => Promise<void>;
@@ -69,6 +71,7 @@ interface GameStore {
   resign: () => void;
   voteMap: (vote: 'keep' | 'reroll') => void;
   addPing: (x: number, y: number) => void;
+  spectateRoom: (code: string) => Promise<void>;
 }
 
   let pingTimestamps: number[] = [];
@@ -176,6 +179,12 @@ interface GameStore {
       const dm = deriveMode(ns, get().localPlayerId);
       set({ state: ns, ...dm });
       get().session?.send('state_update', ns);
+      // Track game finish
+      const gsId = get().gameSessionId;
+      if (ns.phase === 'finished' && gsId) {
+        const winnerName = ns.winner !== undefined && ns.winner !== null ? ns.players[ns.winner]?.name : undefined;
+        updateGameStatus(gsId, 'finished', { winnerName });
+      }
     }
   };
 
@@ -229,6 +238,9 @@ interface GameStore {
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
           store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
+          // Track player join
+          const gsId = get().gameSessionId;
+          if (gsId) trackPlayerJoined(gsId, data.name, data.clientId);
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
@@ -302,7 +314,8 @@ interface GameStore {
     lobbyError: null,
     vpTarget: 10,
     pings: [] as Ping[],
-
+    gameSessionId: null as string | null,
+    isSpectator: false,
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
     setVpTarget: (vp) => set({ vpTarget: vp }),
@@ -326,13 +339,26 @@ interface GameStore {
     },
 
     createRoom: async (hostName) => {
+      // Check ban first
+      const banCheck = await checkBan();
+      if (banCheck.banned) {
+        set({ lobbyError: 'You have been banned from this game.' });
+        return;
+      }
       const code = generateCode();
       const session = new GameSession(code, handleMessage);
       await session.connect();
-      set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null });
+      const gsId = await trackGameCreated(code, hostName, get().mapSize);
+      set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null, gameSessionId: gsId });
     },
 
     joinRoom: async (code, playerName) => {
+      // Check ban first
+      const banCheck = await checkBan();
+      if (banCheck.banned) {
+        set({ lobbyError: 'You have been banned from this game.' });
+        return;
+      }
       const cid = crypto.randomUUID();
       const session = new GameSession(code, handleMessage);
       await session.connect();
@@ -359,17 +385,18 @@ interface GameStore {
     },
 
     startNetworkGame: () => {
-      const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize } = get();
+      const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize, gameSessionId } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
       const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
+      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length });
     },
 
     leaveRoom: () => {
       get().session?.disconnect();
-      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null, lobbyError: null });
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false });
     },
 
     voteMap: (vote) => {
@@ -681,6 +708,16 @@ interface GameStore {
       if (session && networkMode !== 'local') {
         session.send('ping', ping);
       }
+    },
+
+    spectateRoom: async (code: string) => {
+      const session = new GameSession(code, (type: string, data: unknown) => {
+        if (type === 'state_update') {
+          set({ state: data as GameState });
+        }
+      });
+      await session.connect();
+      set({ roomCode: code, session, networkMode: 'client', isSpectator: true, localPlayerId: -1, lobbyPlayers: [], clientId: null, lobbyError: null });
     },
   };
 });

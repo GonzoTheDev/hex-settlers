@@ -14,7 +14,137 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      blocked_ips: {
+        Row: {
+          blocked_at: string | null
+          id: string
+          ip_address: string
+          reason: string | null
+        }
+        Insert: {
+          blocked_at?: string | null
+          id?: string
+          ip_address: string
+          reason?: string | null
+        }
+        Update: {
+          blocked_at?: string | null
+          id?: string
+          ip_address?: string
+          reason?: string | null
+        }
+        Relationships: []
+      }
+      game_sessions: {
+        Row: {
+          created_at: string | null
+          ended_at: string | null
+          host_name: string
+          id: string
+          map_size: string | null
+          player_count: number
+          room_code: string
+          started_at: string | null
+          status: string
+          winner_name: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          ended_at?: string | null
+          host_name: string
+          id?: string
+          map_size?: string | null
+          player_count?: number
+          room_code: string
+          started_at?: string | null
+          status?: string
+          winner_name?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          ended_at?: string | null
+          host_name?: string
+          id?: string
+          map_size?: string | null
+          player_count?: number
+          room_code?: string
+          started_at?: string | null
+          status?: string
+          winner_name?: string | null
+        }
+        Relationships: []
+      }
+      known_visitors: {
+        Row: {
+          first_seen_at: string | null
+          id: string
+          ip_address: string
+          last_seen_at: string | null
+          visit_count: number | null
+        }
+        Insert: {
+          first_seen_at?: string | null
+          id?: string
+          ip_address: string
+          last_seen_at?: string | null
+          visit_count?: number | null
+        }
+        Update: {
+          first_seen_at?: string | null
+          id?: string
+          ip_address?: string
+          last_seen_at?: string | null
+          visit_count?: number | null
+        }
+        Relationships: []
+      }
+      player_sessions: {
+        Row: {
+          city: string | null
+          client_id: string | null
+          country: string | null
+          game_session_id: string | null
+          id: string
+          ip_address: string | null
+          is_returning: boolean | null
+          joined_at: string | null
+          player_name: string
+          region: string | null
+        }
+        Insert: {
+          city?: string | null
+          client_id?: string | null
+          country?: string | null
+          game_session_id?: string | null
+          id?: string
+          ip_address?: string | null
+          is_returning?: boolean | null
+          joined_at?: string | null
+          player_name: string
+          region?: string | null
+        }
+        Update: {
+          city?: string | null
+          client_id?: string | null
+          country?: string | null
+          game_session_id?: string | null
+          id?: string
+          ip_address?: string | null
+          is_returning?: boolean | null
+          joined_at?: string | null
+          player_name?: string
+          region?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_sessions_game_session_id_fkey"
+            columns: ["game_session_id"]
+            isOneToOne: false
+            referencedRelation: "game_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
