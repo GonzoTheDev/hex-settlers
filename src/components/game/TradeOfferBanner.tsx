@@ -25,6 +25,7 @@ export function TradeOfferBanner() {
       return;
     }
     setSecondsLeft(TRADE_TIMEOUT);
+    playTradeOffer();
     timerRef.current = setInterval(() => {
       setSecondsLeft(prev => {
         if (prev <= 1) {
