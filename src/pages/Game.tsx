@@ -48,8 +48,8 @@ const Game = () => {
     navigate('/');
   };
 
-  const myPlayer = networkMode === 'local' ? state.players[state.currentPlayer] : state.players[localPlayerId];
-  const showResign = state.phase !== 'finished' && !myPlayer?.resigned;
+  const myPlayer = isSpectator ? null : (networkMode === 'local' ? state.players[state.currentPlayer] : state.players[localPlayerId]);
+  const showResign = !isSpectator && state.phase !== 'finished' && !myPlayer?.resigned;
   const isMapVote = state.phase === 'map_vote';
 
   const sidebarContent = (
