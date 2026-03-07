@@ -193,13 +193,19 @@ export function rollDice(state: GameState): GameState {
   const roll = d1 + d2;
   const s = deepClone(state);
   s.dice = [d1, d2];
-  s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled ${roll} (${d1}+${d2})`];
+  s.rolledDoubles = d1 === d2;
+  s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled ${roll} (${d1}+${d2})${d1 === d2 ? ' — Doubles!' : ''}`];
 
   if (roll === 7) {
+    s.rolledDoubles = false; // no doubles bonus on 7
     const discardPlayers = s.players.filter(p => !p.resigned && totalResources(p.resources) > 7).map(p => p.id);
     if (discardPlayers.length > 0) {
       s.pendingDiscards = discardPlayers;
       s.phase = 'robber_discard';
+      // Pause the turn timer
+      if (s.turnTimerSeconds && s.turnStartedAt) {
+        s.turnTimerPausedAt = Date.now();
+      }
     } else {
       s.phase = 'robber_move';
     }
