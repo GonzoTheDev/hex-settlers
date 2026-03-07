@@ -160,6 +160,9 @@ const Game = () => {
       <div className="flex-1 min-h-0 relative">
         <BuildCostsCard />
         <HexBoard />
+        <div className="absolute bottom-3 left-3 w-72 max-h-48 overflow-y-auto bg-card/90 backdrop-blur-sm border border-border rounded-xl shadow-lg p-2">
+          <GameLog />
+        </div>
       </div>
       <div className="w-80 h-screen overflow-y-auto border-l border-border bg-card/30 p-3 space-y-3">
         {sidebarContent}
