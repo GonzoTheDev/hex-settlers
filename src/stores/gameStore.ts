@@ -305,7 +305,8 @@ interface GameStore {
     lobbyError: null,
     vpTarget: 10,
     pings: [] as Ping[],
-
+    gameSessionId: null as string | null,
+    isSpectator: false,
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
     setVpTarget: (vp) => set({ vpTarget: vp }),
