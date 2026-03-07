@@ -254,7 +254,15 @@ export function discardHalf(state: GameState, playerId: number, cards: Record<Re
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, cards);
   s.pendingDiscards = s.pendingDiscards.filter(id => id !== playerId);
   s.log = [...s.log, `${s.players[playerId].name} discarded ${needed} cards`];
-  if (s.pendingDiscards.length === 0) s.phase = 'robber_move';
+  if (s.pendingDiscards.length === 0) {
+    s.phase = 'robber_move';
+    // Resume the turn timer
+    if (s.turnTimerPausedAt && s.turnStartedAt) {
+      const pausedDuration = Date.now() - s.turnTimerPausedAt;
+      s.turnStartedAt += pausedDuration;
+      s.turnTimerPausedAt = null;
+    }
+  }
   return s;
 }
 
