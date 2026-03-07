@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { HexBoard } from '@/components/game/HexBoard';
 import { PlayerPanel } from '@/components/game/PlayerPanel';
 import { ActionTray } from '@/components/game/ActionTray';
@@ -6,7 +6,7 @@ import { GameLog } from '@/components/game/GameLog';
 import { BuildCostsCard } from '@/components/game/BuildCostsCard';
 import { MapVoteBanner } from '@/components/game/MapVoteBanner';
 import { useGameStore } from '@/stores/gameStore';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 
