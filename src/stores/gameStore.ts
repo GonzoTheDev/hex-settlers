@@ -387,7 +387,7 @@ interface GameStore {
 
     leaveRoom: () => {
       get().session?.disconnect();
-      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null, lobbyError: null });
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false });
     },
 
     voteMap: (vote) => {
