@@ -39,7 +39,8 @@ interface GameStore {
   vpTarget: number;
   lobbyError: string | null;
   pings: Ping[];
-
+  gameSessionId: string | null;
+  isSpectator: boolean;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
   joinRoom: (code: string, playerName: string) => Promise<void>;
