@@ -1,0 +1,34 @@
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+async function callCheckin(body: Record<string, unknown>) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/player-checkin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      body: JSON.stringify(body),
+    });
+    return await res.json();
+  } catch (e) {
+    console.warn('player-checkin error:', e);
+    return null;
+  }
+}
+
+export async function checkBan(): Promise<{ banned: boolean; ip?: string }> {
+  const result = await callCheckin({ action: 'check_ban' });
+  return result ?? { banned: false };
+}
+
+export async function trackGameCreated(roomCode: string, hostName: string, mapSize: string, clientId?: string): Promise<string | null> {
+  const result = await callCheckin({ action: 'create_game', room_code: roomCode, host_name: hostName, map_size: mapSize, client_id: clientId });
+  return result?.game_session_id ?? null;
+}
+
+export async function trackPlayerJoined(gameSessionId: string, playerName: string, clientId?: string) {
+  await callCheckin({ action: 'join_game', game_session_id: gameSessionId, player_name: playerName, client_id: clientId });
+}
+
+export async function updateGameStatus(gameSessionId: string, status: string, opts?: { playerCount?: number; winnerName?: string }) {
+  await callCheckin({ action: 'update_game', game_session_id: gameSessionId, status, ...opts });
+}
