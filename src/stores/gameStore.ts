@@ -71,7 +71,10 @@ interface GameStore {
   addPing: (x: number, y: number) => void;
 }
 
-export const useGameStore = create<GameStore>()((set, get) => {
+  let pingTimestamps: number[] = [];
+  let pingCooldownUntil = 0;
+
+  export const useGameStore = create<GameStore>()((set, get) => {
   const broadcast = () => {
     const { session, networkMode, state } = get();
     if (networkMode === 'host' && session && state) {
