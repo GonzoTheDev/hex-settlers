@@ -47,6 +47,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     log: ['Map generated! All players vote to keep or re-roll.'], pendingDiscards: [], stealTargets: [],
     roadBuildingLeft: 0, hexSize: size,
     turnTimerSeconds: turnTimerSeconds ?? null, turnStartedAt: null,
+    turnTimerPausedAt: null, rolledDoubles: false,
     mapSize, mapVotes: {}, mapVoteComplete: false,
     turnOrder: playerNames.map((_, i) => i),
     vpTarget,
