@@ -47,6 +47,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     log: ['Map generated! All players vote to keep or re-roll.'], pendingDiscards: [], stealTargets: [],
     roadBuildingLeft: 0, hexSize: size,
     turnTimerSeconds: turnTimerSeconds ?? null, turnStartedAt: null,
+    turnTimerPausedAt: null, rolledDoubles: false,
     mapSize, mapVotes: {}, mapVoteComplete: false,
     turnOrder: playerNames.map((_, i) => i),
     vpTarget,
@@ -192,13 +193,19 @@ export function rollDice(state: GameState): GameState {
   const roll = d1 + d2;
   const s = deepClone(state);
   s.dice = [d1, d2];
-  s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled ${roll} (${d1}+${d2})`];
+  s.rolledDoubles = d1 === d2;
+  s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled ${roll} (${d1}+${d2})${d1 === d2 ? ' — Doubles!' : ''}`];
 
   if (roll === 7) {
+    s.rolledDoubles = false; // no doubles bonus on 7
     const discardPlayers = s.players.filter(p => !p.resigned && totalResources(p.resources) > 7).map(p => p.id);
     if (discardPlayers.length > 0) {
       s.pendingDiscards = discardPlayers;
       s.phase = 'robber_discard';
+      // Pause the turn timer
+      if (s.turnTimerSeconds && s.turnStartedAt) {
+        s.turnTimerPausedAt = Date.now();
+      }
     } else {
       s.phase = 'robber_move';
     }
@@ -247,7 +254,15 @@ export function discardHalf(state: GameState, playerId: number, cards: Record<Re
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, cards);
   s.pendingDiscards = s.pendingDiscards.filter(id => id !== playerId);
   s.log = [...s.log, `${s.players[playerId].name} discarded ${needed} cards`];
-  if (s.pendingDiscards.length === 0) s.phase = 'robber_move';
+  if (s.pendingDiscards.length === 0) {
+    s.phase = 'robber_move';
+    // Resume the turn timer
+    if (s.turnTimerPausedAt && s.turnStartedAt) {
+      const pausedDuration = Date.now() - s.turnTimerPausedAt;
+      s.turnStartedAt += pausedDuration;
+      s.turnTimerPausedAt = null;
+    }
+  }
   return s;
 }
 
@@ -502,20 +517,35 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
 export function endTurn(state: GameState): GameState {
   if (state.phase === 'finished') return state;
   const s = deepClone(state);
-  const order = s.turnOrder;
-  const curIdx = order.indexOf(s.currentPlayer);
-  let nextIdx = (curIdx + 1) % order.length;
-  while (s.players[order[nextIdx]].resigned && order[nextIdx] !== s.currentPlayer) {
-    nextIdx = (nextIdx + 1) % order.length;
+  
+  const gotDoubles = s.rolledDoubles;
+  s.rolledDoubles = false;
+  
+  if (gotDoubles) {
+    // Doubles: same player rolls again
+    s.phase = 'roll';
+    s.dice = null;
+    s.players.forEach(p => { p.devCardsBoughtThisTurn = []; p.devCardPlayedThisTurn = false; });
+    s.roadBuildingLeft = 0;
+    s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled doubles — extra turn!`];
+    if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
+  } else {
+    const order = s.turnOrder;
+    const curIdx = order.indexOf(s.currentPlayer);
+    let nextIdx = (curIdx + 1) % order.length;
+    while (s.players[order[nextIdx]].resigned && order[nextIdx] !== s.currentPlayer) {
+      nextIdx = (nextIdx + 1) % order.length;
+    }
+    s.currentPlayer = order[nextIdx];
+    s.phase = 'roll';
+    s.dice = null;
+    s.turnNumber++;
+    s.players.forEach(p => { p.devCardsBoughtThisTurn = []; p.devCardPlayedThisTurn = false; });
+    s.roadBuildingLeft = 0;
+    s.log = [...s.log, `${s.players[s.currentPlayer].name}'s turn`];
+    if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
   }
-  s.currentPlayer = order[nextIdx];
-  s.phase = 'roll';
-  s.dice = null;
-  s.turnNumber++;
-  s.players.forEach(p => { p.devCardsBoughtThisTurn = []; p.devCardPlayedThisTurn = false; });
-  s.roadBuildingLeft = 0;
-  s.log = [...s.log, `${s.players[s.currentPlayer].name}'s turn`];
-  if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
+  
   checkWinner(s);
   return s;
 }

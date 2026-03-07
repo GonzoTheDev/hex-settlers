@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
+import { playTick, playTimeUp } from '@/lib/sounds';
 
 export function TurnTimer() {
   const state = useGameStore(s => s.state);
@@ -8,6 +9,16 @@ export function TurnTimer() {
   const localPlayerId = useGameStore(s => s.localPlayerId);
   const [remaining, setRemaining] = useState<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastTickedSecond = useRef<number | null>(null);
+  const playedTimeUp = useRef(false);
+
+  const isMyTurn = !state ? false : (networkMode === 'local' || state.currentPlayer === localPlayerId);
+
+  useEffect(() => {
+    // Reset sound trackers on new turn
+    lastTickedSecond.current = null;
+    playedTimeUp.current = false;
+  }, [state?.turnStartedAt]);
 
   useEffect(() => {
     if (intervalRef.current) clearInterval(intervalRef.current);
@@ -16,17 +27,36 @@ export function TurnTimer() {
       return;
     }
 
+    // Pause timer during robber_discard
+    if (state.turnTimerPausedAt) {
+      const elapsed = (state.turnTimerPausedAt - state.turnStartedAt) / 1000;
+      const left = Math.max(0, state.turnTimerSeconds - elapsed);
+      setRemaining(Math.ceil(left));
+      return;
+    }
+
     const tick = () => {
       const elapsed = (Date.now() - state.turnStartedAt!) / 1000;
       const left = Math.max(0, state.turnTimerSeconds! - elapsed);
-      setRemaining(Math.ceil(left));
+      const ceiled = Math.ceil(left);
+      setRemaining(ceiled);
+
+      // Play countdown ticks for last 5 seconds (only for current player)
+      if (isMyTurn && ceiled <= 5 && ceiled > 0 && ceiled !== lastTickedSecond.current) {
+        lastTickedSecond.current = ceiled;
+        playTick();
+      }
 
       if (left <= 0) {
         if (intervalRef.current) clearInterval(intervalRef.current);
-        // Auto end turn only if it's our turn and we're in main phase
-        const isMyTurn = networkMode === 'local' || state.currentPlayer === localPlayerId;
-        if (isMyTurn && (state.phase === 'main' || state.phase === 'roll')) {
-          endTurn();
+        if (isMyTurn) {
+          if (!playedTimeUp.current) {
+            playedTimeUp.current = true;
+            playTimeUp();
+          }
+          if (state.phase === 'main' || state.phase === 'roll') {
+            endTurn();
+          }
         }
       }
     };
@@ -34,7 +64,7 @@ export function TurnTimer() {
     tick();
     intervalRef.current = setInterval(tick, 500);
     return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [state?.turnStartedAt, state?.turnTimerSeconds, state?.phase, state?.currentPlayer, networkMode, localPlayerId, endTurn]);
+  }, [state?.turnStartedAt, state?.turnTimerSeconds, state?.phase, state?.currentPlayer, state?.turnTimerPausedAt, networkMode, localPlayerId, endTurn, isMyTurn]);
 
   if (remaining === null || !state?.turnTimerSeconds) return null;
 
