@@ -179,6 +179,12 @@ interface GameStore {
       const dm = deriveMode(ns, get().localPlayerId);
       set({ state: ns, ...dm });
       get().session?.send('state_update', ns);
+      // Track game finish
+      const gsId = get().gameSessionId;
+      if (ns.phase === 'finished' && gsId) {
+        const winnerName = ns.winner !== undefined && ns.winner !== null ? ns.players[ns.winner]?.name : undefined;
+        updateGameStatus(gsId, 'finished', { winnerName });
+      }
     }
   };
 
