@@ -700,5 +700,15 @@ interface GameStore {
         session.send('ping', ping);
       }
     },
+
+    spectateRoom: async (code: string) => {
+      const session = new GameSession(code, (type: string, data: unknown) => {
+        if (type === 'state_update') {
+          set({ state: data as GameState });
+        }
+      });
+      await session.connect();
+      set({ roomCode: code, session, networkMode: 'client', isSpectator: true, localPlayerId: -1, lobbyPlayers: [], clientId: null, lobbyError: null });
+    },
   };
 });
