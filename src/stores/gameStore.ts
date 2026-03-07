@@ -376,12 +376,13 @@ interface GameStore {
     },
 
     startNetworkGame: () => {
-      const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize } = get();
+      const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize, gameSessionId } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
       const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
+      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length });
     },
 
     leaveRoom: () => {
