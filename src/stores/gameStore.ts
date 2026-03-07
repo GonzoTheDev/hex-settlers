@@ -330,10 +330,17 @@ interface GameStore {
     },
 
     createRoom: async (hostName) => {
+      // Check ban first
+      const banCheck = await checkBan();
+      if (banCheck.banned) {
+        set({ lobbyError: 'You have been banned from this game.' });
+        return;
+      }
       const code = generateCode();
       const session = new GameSession(code, handleMessage);
       await session.connect();
-      set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null });
+      const gsId = await trackGameCreated(code, hostName, get().mapSize);
+      set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null, gameSessionId: gsId });
     },
 
     joinRoom: async (code, playerName) => {
