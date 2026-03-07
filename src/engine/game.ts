@@ -525,7 +525,8 @@ export function endTurn(state: GameState): GameState {
     // Doubles: same player rolls again
     s.phase = 'roll';
     s.dice = null;
-    s.players.forEach(p => { p.devCardsBoughtThisTurn = []; p.devCardPlayedThisTurn = false; });
+    // Keep devCardsBoughtThisTurn so cards bought on the first turn can't be played on the doubles bonus turn
+    s.players.forEach(p => { p.devCardPlayedThisTurn = false; });
     s.roadBuildingLeft = 0;
     s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled doubles — extra turn!`];
     if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
