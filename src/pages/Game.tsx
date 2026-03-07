@@ -87,7 +87,6 @@ const Game = () => {
         <ActionTray />
       ))}
       <PlayerPanel />
-      <GameLog />
     </>
   );
 
