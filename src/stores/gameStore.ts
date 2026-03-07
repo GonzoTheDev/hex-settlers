@@ -650,6 +650,17 @@ export const useGameStore = create<GameStore>()((set, get) => {
     addPing: (x: number, y: number) => {
       const { state, networkMode, localPlayerId, session } = get();
       if (!state) return;
+
+      // Rate limiting: max 3 pings in 5 seconds, then 10s cooldown
+      const now = Date.now();
+      const recentPings = pingTimestamps.filter(t => now - t < 5000);
+      if (pingCooldownUntil > now) return; // in cooldown
+      if (recentPings.length >= 3) {
+        pingCooldownUntil = now + 10000;
+        return;
+      }
+      pingTimestamps = [...recentPings, now];
+
       const playerColor = networkMode === 'local'
         ? state.players[state.currentPlayer]?.color ?? '#fbbf24'
         : state.players[localPlayerId]?.color ?? '#fbbf24';
