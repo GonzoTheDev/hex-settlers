@@ -15,11 +15,22 @@ const Game = () => {
   const roomCode = useGameStore(s => s.roomCode);
   const networkMode = useGameStore(s => s.networkMode);
   const localPlayerId = useGameStore(s => s.localPlayerId);
+  const isSpectator = useGameStore(s => s.isSpectator);
   const leaveRoom = useGameStore(s => s.leaveRoom);
   const resign = useGameStore(s => s.resign);
+  const spectateRoom = useGameStore(s => s.spectateRoom);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
   const [mobilePanel, setMobilePanel] = useState<'actions' | 'players' | 'log' | null>('actions');
+
+  // Handle spectate query param
+  useEffect(() => {
+    const spectateCode = searchParams.get('spectate');
+    if (spectateCode && !state && !roomCode) {
+      spectateRoom(spectateCode);
+    }
+  }, [searchParams, state, roomCode, spectateRoom]);
 
   if (!state) {
     return (
