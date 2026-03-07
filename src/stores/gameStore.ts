@@ -344,6 +344,12 @@ interface GameStore {
     },
 
     joinRoom: async (code, playerName) => {
+      // Check ban first
+      const banCheck = await checkBan();
+      if (banCheck.banned) {
+        set({ lobbyError: 'You have been banned from this game.' });
+        return;
+      }
       const cid = crypto.randomUUID();
       const session = new GameSession(code, handleMessage);
       await session.connect();
