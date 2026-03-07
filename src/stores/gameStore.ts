@@ -238,9 +238,6 @@ interface GameStore {
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
           store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
-          // Track player join
-          const gsId = get().gameSessionId;
-          if (gsId) trackPlayerJoined(gsId, data.name, data.clientId);
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
