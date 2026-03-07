@@ -66,12 +66,6 @@ export default function Admin() {
     if (!password) return;
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke('admin', {
-        headers: { 'x-admin-password': password },
-        body: null,
-        method: 'GET',
-      });
-      // supabase.functions.invoke doesn't support GET params well, use fetch directly
       const res = await fetch(
         `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin?action=dashboard`,
         { headers: { 'x-admin-password': password, 'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } }
