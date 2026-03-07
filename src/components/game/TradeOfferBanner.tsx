@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
 import { ALL_RESOURCES } from '@/engine/types';
 import { Button } from '@/components/ui/button';
+import { playTradeOffer } from '@/lib/sounds';
 
 const RI: Record<string, string> = { wood: '🌲', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
 
