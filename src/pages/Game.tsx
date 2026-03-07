@@ -68,18 +68,24 @@ const Game = () => {
         </div>
       )}
 
-      {roomCode && (
+      {isSpectator && (
+        <div className="bg-muted border border-border rounded-lg px-3 py-1.5 text-center">
+          <span className="text-xs font-medium text-muted-foreground">👁️ Spectating</span>
+        </div>
+      )}
+
+      {roomCode && !isSpectator && (
         <div className="bg-accent/10 border border-accent/30 rounded-lg px-3 py-1.5 text-center">
           <span className="text-xs text-muted-foreground">Room: </span>
           <span className="font-mono font-bold tracking-widest text-accent">{roomCode}</span>
         </div>
       )}
 
-      {isMapVote ? (
+      {!isSpectator && (isMapVote ? (
         <MapVoteBanner />
       ) : (
         <ActionTray />
-      )}
+      ))}
       <PlayerPanel />
       <GameLog />
     </>
