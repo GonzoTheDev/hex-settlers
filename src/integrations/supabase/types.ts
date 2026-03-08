@@ -88,6 +88,7 @@ export type Database = {
           id: string
           is_public: boolean
           is_ranked: boolean
+          lobby_name: string | null
           map_size: string | null
           player_count: number
           room_code: string
@@ -102,6 +103,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           is_ranked?: boolean
+          lobby_name?: string | null
           map_size?: string | null
           player_count?: number
           room_code: string
@@ -116,6 +118,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           is_ranked?: boolean
+          lobby_name?: string | null
           map_size?: string | null
           player_count?: number
           room_code?: string
