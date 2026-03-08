@@ -41,6 +41,8 @@ interface GameStore {
   pings: Ping[];
   gameSessionId: string | null;
   isSpectator: boolean;
+  isRanked: boolean;
+  playerAuthIds: Record<number, string>;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
   joinRoom: (code: string, playerName: string) => Promise<void>;
