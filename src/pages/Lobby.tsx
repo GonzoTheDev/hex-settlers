@@ -154,7 +154,7 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground">{lobbies.length} public {lobbies.length === 1 ? 'lobby' : 'lobbies'}</p>
-        <Button variant="ghost" size="sm" onClick={fetchLobbies} className="text-xs h-7">🔄 Refresh</Button>
+        <Button variant="ghost" size="sm" onClick={() => fetchLobbies(true)} className="text-xs h-7">🔄 Refresh</Button>
       </div>
       {lobbies.map(lobby => (
         <div key={lobby.id} className="bg-secondary/50 rounded-lg p-3 flex items-center gap-3">
