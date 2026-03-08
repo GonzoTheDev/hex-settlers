@@ -88,7 +88,7 @@ interface GameStore {
   setIsRanked: (ranked: boolean) => void;
   setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
-  createRoom: (hostName: string, opts?: { isPublic?: boolean; isRanked?: boolean }) => Promise<void>;
+  createRoom: (hostName: string, opts?: { isPublic?: boolean; isRanked?: boolean; lobbyName?: string }) => Promise<void>;
   joinRoom: (code: string, playerName: string, authId?: string) => Promise<void>;
   startNetworkGame: () => void;
   leaveRoom: () => void;
