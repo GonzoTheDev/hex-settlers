@@ -161,7 +161,7 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
         <div key={lobby.id} className="bg-secondary/50 rounded-lg p-3 flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-sm text-card-foreground truncate">
-              {lobby.host_name}'s lobby
+              {lobby.lobby_name || `${lobby.host_name}'s Lobby`}
               {lobby.is_ranked && <span className="ml-1.5 text-xs text-accent font-medium">⚔️ Ranked</span>}
             </p>
             <p className="text-xs text-muted-foreground">
