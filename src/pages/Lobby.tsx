@@ -59,10 +59,39 @@ const Lobby = () => {
   const [searchParams] = useSearchParams();
   const initialCode = searchParams.get('code') || '';
   
-  const { profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
+
   const [hostName, setHostName] = useState('');
   const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [joinName, setJoinName] = useState('');
+
+  const AuthCorner = () => (
+    <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+      {!authLoading && (
+        user ? (
+          <button
+            onClick={() => navigate('/profile')}
+            className="flex items-center gap-2 bg-black/40 hover:bg-black/60 backdrop-blur-sm rounded-full pl-3 pr-4 py-1.5 transition-colors cursor-pointer"
+          >
+            <Avatar className="w-7 h-7 border border-white/30">
+              <AvatarImage src={profile?.avatar_url ?? undefined} />
+              <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+                {profile?.username?.charAt(0)?.toUpperCase() ?? '?'}
+              </AvatarFallback>
+            </Avatar>
+            <span className="text-white text-sm font-medium">{profile?.username ?? 'Profile'}</span>
+          </button>
+        ) : (
+          <button
+            onClick={() => navigate('/auth')}
+            className="bg-black/40 hover:bg-black/60 backdrop-blur-sm text-white text-sm font-medium rounded-full px-4 py-1.5 transition-colors cursor-pointer"
+          >
+            Sign In
+          </button>
+        )
+      )}
+    </div>
+  );
   const [connecting, setConnecting] = useState(false);
 
   const store = useGameStore();
