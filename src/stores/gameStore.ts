@@ -414,7 +414,7 @@ interface GameStore {
       const code = generateCode();
       const session = new GameSession(code, handleMessage);
       await session.connect();
-      const gsId = await trackGameCreated(code, hostName, get().mapSize, undefined, { isPublic: opts?.isPublic, isRanked: opts?.isRanked });
+      const gsId = await trackGameCreated(code, hostName, get().mapSize, undefined, { isPublic: opts?.isPublic, isRanked: opts?.isRanked, lobbyName: opts?.lobbyName });
       set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null, gameSessionId: gsId, isRanked: opts?.isRanked ?? false });
     },
 
