@@ -107,11 +107,13 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
 
   const fetchLobbies = async () => {
     setLoading(true);
+    const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
     const { data } = await supabase
       .from('game_sessions')
       .select('id, room_code, host_name, player_count, map_size, is_ranked')
       .eq('status', 'lobby')
       .eq('is_public', true)
+      .gte('created_at', thirtyMinAgo)
       .order('created_at', { ascending: false })
       .limit(20);
     setLobbies((data as PublicLobby[]) ?? []);
