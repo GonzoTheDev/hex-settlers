@@ -5,6 +5,48 @@ import * as Engine from '../engine/game';
 import { GameSession, generateCode } from '../network/session';
 import { playPing } from '../lib/sounds';
 import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
+import { getVictoryPoints } from '../engine/game';
+
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number, string>) {
+  // Build placement list: winner is 1st, then rank others by VP descending
+  const winnerId = state.winner;
+  if (winnerId === null || winnerId === undefined) return;
+
+  const activePlayers = state.players.filter(p => !p.resigned);
+  // Sort by VP descending, winner always first
+  const sorted = [...activePlayers].sort((a, b) => {
+    if (a.id === winnerId) return -1;
+    if (b.id === winnerId) return 1;
+    return getVictoryPoints(state, b.id) - getVictoryPoints(state, a.id);
+  });
+
+  let placement = 1;
+  const players: { userId: string; placement: number }[] = [];
+  let winnerUserId: string | null = null;
+
+  for (const p of sorted) {
+    const authId = playerAuthIds[p.id];
+    if (!authId) continue; // Skip players without auth (not signed in)
+    if (p.id === winnerId) winnerUserId = authId;
+    players.push({ userId: authId, placement });
+    placement++;
+  }
+
+  if (players.length < 2 || !winnerUserId) return;
+
+  try {
+    await fetch(`${SUPABASE_URL}/functions/v1/update-elo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      body: JSON.stringify({ players, winnerUserId }),
+    });
+  } catch (e) {
+    console.warn('Elo update failed:', e);
+  }
+}
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
 
@@ -41,9 +83,13 @@ interface GameStore {
   pings: Ping[];
   gameSessionId: string | null;
   isSpectator: boolean;
+  isRanked: boolean;
+  playerAuthIds: Record<number, string>;
+  setIsRanked: (ranked: boolean) => void;
+  setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
-  joinRoom: (code: string, playerName: string) => Promise<void>;
+  joinRoom: (code: string, playerName: string, authId?: string) => Promise<void>;
   startNetworkGame: () => void;
   leaveRoom: () => void;
   setLobbyTimerSeconds: (seconds: number | null) => void;
@@ -184,6 +230,11 @@ interface GameStore {
       if (ns.phase === 'finished' && gsId) {
         const winnerName = ns.winner !== undefined && ns.winner !== null ? ns.players[ns.winner]?.name : undefined;
         updateGameStatus(gsId, 'finished', { winnerName });
+        // Update Elo for ranked games
+        const { isRanked, playerAuthIds } = get();
+        if (isRanked && ns.winner !== null && ns.winner !== undefined) {
+          updateEloAfterGame(ns, playerAuthIds);
+        }
       }
     }
   };
@@ -221,6 +272,10 @@ interface GameStore {
             i === existingIndex ? { ...p, clientId: data.clientId } : p
           );
           set({ lobbyPlayers: players });
+          // Track auth ID for ranked Elo
+          if (data.authId) {
+            set(s => ({ playerAuthIds: { ...s.playerAuthIds, [existingIndex]: data.authId } }));
+          }
           store.session?.send('lobby_update', players);
            store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
            store.session?.send('lobby_map_size', { mapSize: get().mapSize });
@@ -232,8 +287,13 @@ interface GameStore {
             store.session?.send('join_error', { clientId: data.clientId, error: 'A player with that name is already in the lobby' });
             return;
           }
-          const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[store.lobbyPlayers.length], clientId: data.clientId }];
+          const newIndex = store.lobbyPlayers.length;
+          const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[newIndex], clientId: data.clientId }];
           set({ lobbyPlayers: players });
+          // Track auth ID for ranked Elo
+          if (data.authId) {
+            set(s => ({ playerAuthIds: { ...s.playerAuthIds, [newIndex]: data.authId } }));
+          }
           store.session?.send('lobby_update', players);
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
@@ -313,6 +373,10 @@ interface GameStore {
     pings: [] as Ping[],
     gameSessionId: null as string | null,
     isSpectator: false,
+    isRanked: false,
+    playerAuthIds: {} as Record<number, string>,
+    setIsRanked: (ranked) => set({ isRanked: ranked }),
+    setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
     setVpTarget: (vp) => set({ vpTarget: vp }),
@@ -349,7 +413,7 @@ interface GameStore {
       set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null, gameSessionId: gsId });
     },
 
-    joinRoom: async (code, playerName) => {
+    joinRoom: async (code, playerName, authId?) => {
       // Check ban first
       const banCheck = await checkBan();
       if (banCheck.banned) {
@@ -360,7 +424,7 @@ interface GameStore {
       const session = new GameSession(code, handleMessage);
       await session.connect();
       set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null });
-      session.send('join_request', { name: playerName, clientId: cid });
+      session.send('join_request', { name: playerName, clientId: cid, authId: authId || null });
       // Track this player's join from their own browser (so IP is theirs)
       trackPlayerJoined(code, playerName, cid);
       
@@ -395,7 +459,7 @@ interface GameStore {
 
     leaveRoom: () => {
       get().session?.disconnect();
-      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false });
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {} });
     },
 
     voteMap: (vote) => {

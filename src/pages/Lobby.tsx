@@ -220,8 +220,13 @@ const Lobby = () => {
     setConnecting(true);
     try {
       await store.createRoom(hostName.trim());
+      // Set ranked status in store
+      store.setIsRanked(isRanked);
+      // Set host's auth ID if signed in
+      if (user?.id) {
+        store.setPlayerAuthId(0, user.id);
+      }
       // Update game session with public/ranked status after store sets gameSessionId
-      // We need to wait a tick for the store to update
       setTimeout(async () => {
         const gsId = useGameStore.getState().gameSessionId;
         if (gsId) {
@@ -241,7 +246,7 @@ const Lobby = () => {
     const n = name || joinName.trim();
     if (!c || !n) return;
     setConnecting(true);
-    try { await store.joinRoom(c.toUpperCase(), n); }
+    try { await store.joinRoom(c.toUpperCase(), n, user?.id); }
     catch { setConnecting(false); }
   };
 
