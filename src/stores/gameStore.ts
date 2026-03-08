@@ -282,6 +282,11 @@ interface GameStore {
            store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
         } else {
           if (store.lobbyPlayers.length >= 8) return;
+          // Reject guests from ranked lobbies
+          if (get().isRanked && !data.authId) {
+            store.session?.send('join_error', { clientId: data.clientId, error: 'Ranked lobbies require a signed-in account' });
+            return;
+          }
           // Check if name matches host
           if (store.lobbyPlayers[0]?.name === data.name) {
             store.session?.send('join_error', { clientId: data.clientId, error: 'A player with that name is already in the lobby' });
