@@ -188,6 +188,11 @@ interface GameStore {
       if (ns.phase === 'finished' && gsId) {
         const winnerName = ns.winner !== undefined && ns.winner !== null ? ns.players[ns.winner]?.name : undefined;
         updateGameStatus(gsId, 'finished', { winnerName });
+        // Update Elo for ranked games
+        const { isRanked, playerAuthIds } = get();
+        if (isRanked && ns.winner !== null && ns.winner !== undefined) {
+          updateEloAfterGame(ns, playerAuthIds);
+        }
       }
     }
   };
