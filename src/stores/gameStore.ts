@@ -5,6 +5,48 @@ import * as Engine from '../engine/game';
 import { GameSession, generateCode } from '../network/session';
 import { playPing } from '../lib/sounds';
 import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
+import { getVictoryPoints } from '../engine/game';
+
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number, string>) {
+  // Build placement list: winner is 1st, then rank others by VP descending
+  const winnerId = state.winner;
+  if (winnerId === null || winnerId === undefined) return;
+
+  const activePlayers = state.players.filter(p => !p.resigned);
+  // Sort by VP descending, winner always first
+  const sorted = [...activePlayers].sort((a, b) => {
+    if (a.id === winnerId) return -1;
+    if (b.id === winnerId) return 1;
+    return getVictoryPoints(state, b.id) - getVictoryPoints(state, a.id);
+  });
+
+  let placement = 1;
+  const players: { userId: string; placement: number }[] = [];
+  let winnerUserId: string | null = null;
+
+  for (const p of sorted) {
+    const authId = playerAuthIds[p.id];
+    if (!authId) continue; // Skip players without auth (not signed in)
+    if (p.id === winnerId) winnerUserId = authId;
+    players.push({ userId: authId, placement });
+    placement++;
+  }
+
+  if (players.length < 2 || !winnerUserId) return;
+
+  try {
+    await fetch(`${SUPABASE_URL}/functions/v1/update-elo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      body: JSON.stringify({ players, winnerUserId }),
+    });
+  } catch (e) {
+    console.warn('Elo update failed:', e);
+  }
+}
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
 
