@@ -61,6 +61,7 @@ interface PublicLobby {
   id: string;
   room_code: string;
   host_name: string;
+  lobby_name: string | null;
   player_count: number;
   map_size: string | null;
   is_ranked: boolean;
