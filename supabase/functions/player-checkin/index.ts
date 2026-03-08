@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json()
-    const { action, room_code, player_name, host_name, player_count, map_size, client_id, game_session_id, status, winner_name, is_public, is_ranked } = body
+    const { action, room_code, player_name, host_name, player_count, map_size, client_id, game_session_id, status, winner_name, is_public, is_ranked, lobby_name } = body
 
     // Get client IP from headers
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() 
@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
     if (action === 'create_game') {
       // Create game session
       const { data, error } = await supabase.from('game_sessions').insert({
-        room_code, host_name, player_count: 1, map_size, status: 'lobby', is_public: is_public ?? false, is_ranked: is_ranked ?? false
+        room_code, host_name, player_count: 1, map_size, status: 'lobby', is_public: is_public ?? false, is_ranked: is_ranked ?? false, lobby_name: lobby_name ?? null
       }).select().single()
       if (error) return json({ error: error.message }, 500)
 

@@ -61,6 +61,7 @@ interface PublicLobby {
   id: string;
   room_code: string;
   host_name: string;
+  lobby_name: string | null;
   player_count: number;
   map_size: string | null;
   is_ranked: boolean;
@@ -110,7 +111,7 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
     const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
     const { data } = await supabase
       .from('game_sessions')
-      .select('id, room_code, host_name, player_count, map_size, is_ranked')
+      .select('id, room_code, host_name, lobby_name, player_count, map_size, is_ranked')
       .eq('status', 'lobby')
       .eq('is_public', true)
       .gte('created_at', thirtyMinAgo)
@@ -160,7 +161,7 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
         <div key={lobby.id} className="bg-secondary/50 rounded-lg p-3 flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-sm text-card-foreground truncate">
-              {lobby.host_name}'s lobby
+              {lobby.lobby_name || `${lobby.host_name}'s Lobby`}
               {lobby.is_ranked && <span className="ml-1.5 text-xs text-accent font-medium">⚔️ Ranked</span>}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -187,6 +188,7 @@ const Lobby = () => {
   const { user, profile, loading: authLoading } = useAuth();
 
   const [hostName, setHostName] = useState('');
+  const [lobbyName, setLobbyName] = useState('');
   const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [joinName, setJoinName] = useState('');
   const [isPublic, setIsPublic] = useState(false);
@@ -196,10 +198,9 @@ const Lobby = () => {
   const store = useGameStore();
   const navigate = useNavigate();
 
-  // Auto-fill names from profile
+  // Auto-fill guest name from profile
   useEffect(() => {
     if (profile?.username) {
-      setHostName(prev => prev || profile.username);
       setJoinName(prev => prev || profile.username);
     }
   }, [profile]);
@@ -222,11 +223,12 @@ const Lobby = () => {
   const defaultTab = initialCode ? 'join' : 'create';
 
   const handleCreate = async () => {
-    if (!hostName.trim()) return;
+    const name = user ? profile?.username || '' : hostName.trim();
+    if (!name) return;
     setConnecting(true);
     try {
-      await store.createRoom(hostName.trim(), { isPublic, isRanked });
-      // Set host's auth ID if signed in
+      const displayLobbyName = lobbyName.trim() || `${name}'s Lobby`;
+      await store.createRoom(name, { isPublic, isRanked, lobbyName: displayLobbyName });
       if (user?.id) {
         store.setPlayerAuthId(0, user.id);
       }
@@ -237,7 +239,7 @@ const Lobby = () => {
 
   const handleJoin = async (code?: string, name?: string) => {
     const c = code || joinCode.trim();
-    const n = name || joinName.trim();
+    const n = name || (user ? profile?.username || '' : joinName.trim());
     if (!c || !n) return;
     setConnecting(true);
     try { await store.joinRoom(c.toUpperCase(), n, user?.id); }
@@ -422,7 +424,19 @@ const Lobby = () => {
 
           <TabsContent value="create" className="p-6 space-y-4">
             <p className="text-sm text-muted-foreground">Create an online room and share the code with friends.</p>
-            <Input value={hostName} onChange={e => setHostName(e.target.value)} placeholder="Your name" />
+            
+            {user ? (
+              <div className="bg-secondary/50 rounded-lg p-3">
+                <p className="text-xs text-muted-foreground">Playing as</p>
+                <p className="text-sm font-semibold text-card-foreground">{profile?.username}</p>
+              </div>
+            ) : (
+              <Input value={hostName} onChange={e => setHostName(e.target.value)} placeholder="Your name" />
+            )}
+
+            {user && (
+              <Input value={lobbyName} onChange={e => setLobbyName(e.target.value)} placeholder={`${profile?.username}'s Lobby`} />
+            )}
             
             <div className="flex items-center justify-between bg-secondary/50 rounded-lg p-3">
               <div>
@@ -442,7 +456,7 @@ const Lobby = () => {
               </div>
             )}
 
-            <Button onClick={handleCreate} className="w-full" size="lg" disabled={!hostName.trim() || connecting}>
+            <Button onClick={handleCreate} className="w-full" size="lg" disabled={(!user && !hostName.trim()) || connecting}>
               {connecting ? 'Connecting…' : '🌐 Create Room'}
             </Button>
           </TabsContent>
@@ -451,8 +465,15 @@ const Lobby = () => {
             <p className="text-sm text-muted-foreground">Enter the room code shared by the host.</p>
             <Input value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase())}
               placeholder="ROOM CODE" maxLength={6} className="text-center font-mono text-xl tracking-[0.3em]" />
-            <Input value={joinName} onChange={e => setJoinName(e.target.value)} placeholder="Your name" />
-            <Button onClick={() => handleJoin()} className="w-full" size="lg" disabled={!joinCode.trim() || !joinName.trim() || connecting}>
+            {user ? (
+              <div className="bg-secondary/50 rounded-lg p-3">
+                <p className="text-xs text-muted-foreground">Playing as</p>
+                <p className="text-sm font-semibold text-card-foreground">{profile?.username}</p>
+              </div>
+            ) : (
+              <Input value={joinName} onChange={e => setJoinName(e.target.value)} placeholder="Your name" />
+            )}
+            <Button onClick={() => handleJoin()} className="w-full" size="lg" disabled={!joinCode.trim() || (!user && !joinName.trim()) || connecting}>
               {connecting ? 'Connecting…' : '🔗 Join Room'}
             </Button>
           </TabsContent>

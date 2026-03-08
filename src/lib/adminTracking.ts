@@ -20,8 +20,8 @@ export async function checkBan(): Promise<{ banned: boolean; ip?: string }> {
   return result ?? { banned: false };
 }
 
-export async function trackGameCreated(roomCode: string, hostName: string, mapSize: string, clientId?: string, opts?: { isPublic?: boolean; isRanked?: boolean }): Promise<string | null> {
-  const result = await callCheckin({ action: 'create_game', room_code: roomCode, host_name: hostName, map_size: mapSize, client_id: clientId, is_public: opts?.isPublic ?? false, is_ranked: opts?.isRanked ?? false });
+export async function trackGameCreated(roomCode: string, hostName: string, mapSize: string, clientId?: string, opts?: { isPublic?: boolean; isRanked?: boolean; lobbyName?: string }): Promise<string | null> {
+  const result = await callCheckin({ action: 'create_game', room_code: roomCode, host_name: hostName, map_size: mapSize, client_id: clientId, is_public: opts?.isPublic ?? false, is_ranked: opts?.isRanked ?? false, lobby_name: opts?.lobbyName });
   return result?.game_session_id ?? null;
 }
 
