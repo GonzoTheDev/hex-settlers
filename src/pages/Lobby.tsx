@@ -8,6 +8,7 @@ import { PLAYER_COLORS } from '@/engine/types';
 import type { MapSize } from '@/engine/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
 const AVAILABLE_COLORS = [
   '#dc2626', '#2563eb', '#16a34a', '#ea580c',
