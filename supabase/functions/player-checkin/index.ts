@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
     if (action === 'create_game') {
       // Create game session
       const { data, error } = await supabase.from('game_sessions').insert({
-        room_code, host_name, player_count: 1, map_size, status: 'lobby'
+        room_code, host_name, player_count: 1, map_size, status: 'lobby', is_public: is_public ?? false, is_ranked: is_ranked ?? false
       }).select().single()
       if (error) return json({ error: error.message }, 500)
 
