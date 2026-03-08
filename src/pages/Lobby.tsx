@@ -8,6 +8,7 @@ import { PLAYER_COLORS } from '@/engine/types';
 import type { MapSize } from '@/engine/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
 const AVAILABLE_COLORS = [
   '#dc2626', '#2563eb', '#16a34a', '#ea580c',
@@ -58,10 +59,39 @@ const Lobby = () => {
   const [searchParams] = useSearchParams();
   const initialCode = searchParams.get('code') || '';
   
-  const { profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
+
   const [hostName, setHostName] = useState('');
   const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [joinName, setJoinName] = useState('');
+
+  const AuthCorner = () => (
+    <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+      {!authLoading && (
+        user ? (
+          <button
+            onClick={() => navigate('/profile')}
+            className="flex items-center gap-2 bg-black/40 hover:bg-black/60 backdrop-blur-sm rounded-full pl-3 pr-4 py-1.5 transition-colors cursor-pointer"
+          >
+            <Avatar className="w-7 h-7 border border-white/30">
+              <AvatarImage src={profile?.avatar_url ?? undefined} />
+              <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+                {profile?.username?.charAt(0)?.toUpperCase() ?? '?'}
+              </AvatarFallback>
+            </Avatar>
+            <span className="text-white text-sm font-medium">{profile?.username ?? 'Profile'}</span>
+          </button>
+        ) : (
+          <button
+            onClick={() => navigate('/auth')}
+            className="bg-black/40 hover:bg-black/60 backdrop-blur-sm text-white text-sm font-medium rounded-full px-4 py-1.5 transition-colors cursor-pointer"
+          >
+            Sign In
+          </button>
+        )
+      )}
+    </div>
+  );
   const [connecting, setConnecting] = useState(false);
 
   const store = useGameStore();
@@ -130,6 +160,7 @@ const Lobby = () => {
         style={{ backgroundImage: 'url(/images/hero-bg.png)', backgroundSize: 'cover', backgroundPosition: 'center' }}
       >
         <div className="absolute inset-0 bg-black/50" />
+        <AuthCorner />
         <div className="max-w-md w-full space-y-6 relative z-10">
           <header className="text-center">
             <h1 className="text-4xl font-black text-white drop-shadow-lg mb-2">⬡ Hex Settlers</h1>
@@ -267,6 +298,7 @@ const Lobby = () => {
       style={{ backgroundImage: 'url(/images/hero-bg.png)', backgroundSize: 'cover', backgroundPosition: 'center' }}
     >
       <div className="absolute inset-0 bg-black/50" />
+      <AuthCorner />
       <div className="max-w-md w-full space-y-8 relative z-10">
         <header className="text-center">
           <h1 className="text-5xl font-black tracking-tight text-white drop-shadow-lg mb-2">⬡ Hex Settlers</h1>
