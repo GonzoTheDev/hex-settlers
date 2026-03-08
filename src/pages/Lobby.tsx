@@ -424,7 +424,19 @@ const Lobby = () => {
 
           <TabsContent value="create" className="p-6 space-y-4">
             <p className="text-sm text-muted-foreground">Create an online room and share the code with friends.</p>
-            <Input value={hostName} onChange={e => setHostName(e.target.value)} placeholder="Your name" />
+            
+            {user ? (
+              <div className="bg-secondary/50 rounded-lg p-3">
+                <p className="text-xs text-muted-foreground">Playing as</p>
+                <p className="text-sm font-semibold text-card-foreground">{profile?.username}</p>
+              </div>
+            ) : (
+              <Input value={hostName} onChange={e => setHostName(e.target.value)} placeholder="Your name" />
+            )}
+
+            {user && (
+              <Input value={lobbyName} onChange={e => setLobbyName(e.target.value)} placeholder={`${profile?.username}'s Lobby`} />
+            )}
             
             <div className="flex items-center justify-between bg-secondary/50 rounded-lg p-3">
               <div>
@@ -444,7 +456,7 @@ const Lobby = () => {
               </div>
             )}
 
-            <Button onClick={handleCreate} className="w-full" size="lg" disabled={!hostName.trim() || connecting}>
+            <Button onClick={handleCreate} className="w-full" size="lg" disabled={(!user && !hostName.trim()) || connecting}>
               {connecting ? 'Connecting…' : '🌐 Create Room'}
             </Button>
           </TabsContent>
