@@ -105,8 +105,8 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
   const [lobbies, setLobbies] = useState<PublicLobby[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchLobbies = async () => {
-    setLoading(true);
+  const fetchLobbies = async (showLoading = false) => {
+    if (showLoading) setLoading(true);
     const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
     const { data } = await supabase
       .from('game_sessions')
@@ -121,8 +121,8 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
   };
 
   useEffect(() => {
-    fetchLobbies();
-    const interval = setInterval(fetchLobbies, 5000);
+    fetchLobbies(true);
+    const interval = setInterval(() => fetchLobbies(false), 10000);
     return () => clearInterval(interval);
   }, []);
 
@@ -145,7 +145,7 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
       <div className="text-center py-6 space-y-2">
         <p className="text-muted-foreground">No public lobbies available</p>
         <p className="text-xs text-muted-foreground">Create one or check back later!</p>
-        <Button variant="ghost" size="sm" onClick={fetchLobbies}>🔄 Refresh</Button>
+        <Button variant="ghost" size="sm" onClick={() => fetchLobbies(true)}>🔄 Refresh</Button>
       </div>
     );
   }
@@ -154,7 +154,7 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground">{lobbies.length} public {lobbies.length === 1 ? 'lobby' : 'lobbies'}</p>
-        <Button variant="ghost" size="sm" onClick={fetchLobbies} className="text-xs h-7">🔄 Refresh</Button>
+        <Button variant="ghost" size="sm" onClick={() => fetchLobbies(true)} className="text-xs h-7">🔄 Refresh</Button>
       </div>
       {lobbies.map(lobby => (
         <div key={lobby.id} className="bg-secondary/50 rounded-lg p-3 flex items-center gap-3">
