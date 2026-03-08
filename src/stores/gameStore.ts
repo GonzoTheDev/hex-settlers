@@ -413,7 +413,7 @@ interface GameStore {
       set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null, gameSessionId: gsId });
     },
 
-    joinRoom: async (code, playerName) => {
+    joinRoom: async (code, playerName, authId?) => {
       // Check ban first
       const banCheck = await checkBan();
       if (banCheck.banned) {
@@ -424,7 +424,7 @@ interface GameStore {
       const session = new GameSession(code, handleMessage);
       await session.connect();
       set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null });
-      session.send('join_request', { name: playerName, clientId: cid });
+      session.send('join_request', { name: playerName, clientId: cid, authId: authId || null });
       // Track this player's join from their own browser (so IP is theirs)
       trackPlayerJoined(code, playerName, cid);
       

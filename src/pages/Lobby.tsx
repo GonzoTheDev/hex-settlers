@@ -246,7 +246,7 @@ const Lobby = () => {
     const n = name || joinName.trim();
     if (!c || !n) return;
     setConnecting(true);
-    try { await store.joinRoom(c.toUpperCase(), n); }
+    try { await store.joinRoom(c.toUpperCase(), n, user?.id); }
     catch { setConnecting(false); }
   };
 
