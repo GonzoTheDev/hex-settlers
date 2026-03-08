@@ -272,6 +272,10 @@ interface GameStore {
             i === existingIndex ? { ...p, clientId: data.clientId } : p
           );
           set({ lobbyPlayers: players });
+          // Track auth ID for ranked Elo
+          if (data.authId) {
+            set(s => ({ playerAuthIds: { ...s.playerAuthIds, [existingIndex]: data.authId } }));
+          }
           store.session?.send('lobby_update', players);
            store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
            store.session?.send('lobby_map_size', { mapSize: get().mapSize });
@@ -283,8 +287,13 @@ interface GameStore {
             store.session?.send('join_error', { clientId: data.clientId, error: 'A player with that name is already in the lobby' });
             return;
           }
-          const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[store.lobbyPlayers.length], clientId: data.clientId }];
+          const newIndex = store.lobbyPlayers.length;
+          const players = [...store.lobbyPlayers, { name: data.name, color: PLAYER_COLORS[newIndex], clientId: data.clientId }];
           set({ lobbyPlayers: players });
+          // Track auth ID for ranked Elo
+          if (data.authId) {
+            set(s => ({ playerAuthIds: { ...s.playerAuthIds, [newIndex]: data.authId } }));
+          }
           store.session?.send('lobby_update', players);
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
