@@ -8,6 +8,9 @@ interface Profile {
   avatar_url: string | null;
   games_played: number;
   games_won: number;
+  elo: number;
+  losses: number;
+  friend_code: string | null;
 }
 
 interface AuthContextType {

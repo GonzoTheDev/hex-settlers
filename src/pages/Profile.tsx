@@ -8,6 +8,14 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 
+const getEloTier = (elo: number) => {
+  if (elo >= 1800) return { name: 'Master', color: 'text-amber-400', icon: '👑' };
+  if (elo >= 1500) return { name: 'Diamond', color: 'text-cyan-400', icon: '💎' };
+  if (elo >= 1200) return { name: 'Gold', color: 'text-yellow-500', icon: '🥇' };
+  if (elo >= 1000) return { name: 'Silver', color: 'text-gray-400', icon: '🥈' };
+  return { name: 'Bronze', color: 'text-amber-700', icon: '🥉' };
+};
+
 const Profile = () => {
   const { user, profile, loading, signOut, refreshProfile } = useAuth();
   const navigate = useNavigate();
@@ -100,6 +108,8 @@ const Profile = () => {
     ? Math.round((profile.games_won / profile.games_played) * 100)
     : 0;
 
+  const tier = profile ? getEloTier(profile.elo) : getEloTier(1000);
+
   return (
     <main
       className="min-h-screen flex items-center justify-center p-4 relative"
@@ -136,11 +146,32 @@ const Profile = () => {
             />
             <CardTitle className="text-xl">{profile?.username ?? 'Player'}</CardTitle>
             <p className="text-sm text-muted-foreground">{user.email}</p>
+            {/* Elo tier badge */}
+            <div className={`flex items-center gap-1.5 ${tier.color} font-bold text-lg`}>
+              <span>{tier.icon}</span>
+              <span>{profile?.elo ?? 1000}</span>
+              <span className="text-xs font-normal text-muted-foreground">({tier.name})</span>
+            </div>
           </CardHeader>
 
           <CardContent className="space-y-6">
+            {/* Friend code */}
+            {profile?.friend_code && (
+              <div className="text-center bg-secondary/50 rounded-lg p-3">
+                <p className="text-xs text-muted-foreground mb-1">Friend Code</p>
+                <p className="font-mono font-black text-lg tracking-[0.3em] text-accent">{profile.friend_code}</p>
+                <button
+                  className="text-xs text-muted-foreground hover:text-foreground mt-1 cursor-pointer"
+                  onClick={() => {
+                    navigator.clipboard.writeText(profile.friend_code!);
+                    toast.success('Friend code copied!');
+                  }}
+                >📋 Copy</button>
+              </div>
+            )}
+
             {/* Stats */}
-            <div className="grid grid-cols-3 gap-4 text-center">
+            <div className="grid grid-cols-4 gap-3 text-center">
               <div className="bg-secondary/50 rounded-lg p-3">
                 <p className="text-2xl font-black text-foreground">{profile?.games_played ?? 0}</p>
                 <p className="text-xs text-muted-foreground">Games</p>
@@ -148,6 +179,10 @@ const Profile = () => {
               <div className="bg-secondary/50 rounded-lg p-3">
                 <p className="text-2xl font-black text-foreground">{profile?.games_won ?? 0}</p>
                 <p className="text-xs text-muted-foreground">Wins</p>
+              </div>
+              <div className="bg-secondary/50 rounded-lg p-3">
+                <p className="text-2xl font-black text-foreground">{profile?.losses ?? 0}</p>
+                <p className="text-xs text-muted-foreground">Losses</p>
               </div>
               <div className="bg-secondary/50 rounded-lg p-3">
                 <p className="text-2xl font-black text-foreground">{winRate}%</p>
@@ -174,6 +209,14 @@ const Profile = () => {
               <Button onClick={() => navigate('/lobby')} className="w-full" size="lg">
                 ⚔️ Play Now
               </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" onClick={() => navigate('/friends')} className="w-full">
+                  👥 Friends
+                </Button>
+                <Button variant="outline" onClick={() => navigate('/leaderboard')} className="w-full">
+                  🏆 Leaderboard
+                </Button>
+              </div>
               <Button variant="ghost" onClick={handleSignOut} className="w-full text-destructive">
                 Sign Out
               </Button>

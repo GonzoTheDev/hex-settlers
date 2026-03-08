@@ -64,6 +64,23 @@ const Index = () => {
         >
           ⚔️ Play Now
         </button>
+
+        <div className="flex gap-4 mt-2">
+          <button
+            onClick={() => navigate('/leaderboard')}
+            className="text-white/70 hover:text-white text-sm font-medium transition-colors cursor-pointer"
+          >
+            🏆 Leaderboard
+          </button>
+          {user && (
+            <button
+              onClick={() => navigate('/friends')}
+              className="text-white/70 hover:text-white text-sm font-medium transition-colors cursor-pointer"
+            >
+              👥 Friends
+            </button>
+          )}
+        </div>
       </div>
 
       <footer className="absolute bottom-4 text-white/40 text-xs z-10">

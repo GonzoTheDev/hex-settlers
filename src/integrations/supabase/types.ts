@@ -35,12 +35,59 @@ export type Database = {
         }
         Relationships: []
       }
+      friend_requests: {
+        Row: {
+          created_at: string
+          from_user_id: string
+          id: string
+          status: string
+          to_user_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_user_id: string
+          id?: string
+          status?: string
+          to_user_id: string
+        }
+        Update: {
+          created_at?: string
+          from_user_id?: string
+          id?: string
+          status?: string
+          to_user_id?: string
+        }
+        Relationships: []
+      }
+      friendships: {
+        Row: {
+          created_at: string
+          id: string
+          user1_id: string
+          user2_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          user1_id: string
+          user2_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          user1_id?: string
+          user2_id?: string
+        }
+        Relationships: []
+      }
       game_sessions: {
         Row: {
           created_at: string | null
           ended_at: string | null
           host_name: string
           id: string
+          is_public: boolean
+          is_ranked: boolean
           map_size: string | null
           player_count: number
           room_code: string
@@ -53,6 +100,8 @@ export type Database = {
           ended_at?: string | null
           host_name: string
           id?: string
+          is_public?: boolean
+          is_ranked?: boolean
           map_size?: string | null
           player_count?: number
           room_code: string
@@ -65,6 +114,8 @@ export type Database = {
           ended_at?: string | null
           host_name?: string
           id?: string
+          is_public?: boolean
+          is_ranked?: boolean
           map_size?: string | null
           player_count?: number
           room_code?: string
@@ -149,27 +200,36 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          elo: number
+          friend_code: string | null
           games_played: number
           games_won: number
           id: string
+          losses: number
           updated_at: string
           username: string
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          elo?: number
+          friend_code?: string | null
           games_played?: number
           games_won?: number
           id: string
+          losses?: number
           updated_at?: string
           username: string
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
+          elo?: number
+          friend_code?: string | null
           games_played?: number
           games_won?: number
           id?: string
+          losses?: number
           updated_at?: string
           username?: string
         }

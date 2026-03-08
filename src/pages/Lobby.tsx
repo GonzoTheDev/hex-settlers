@@ -2,11 +2,13 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGameStore } from '@/stores/gameStore';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PLAYER_COLORS } from '@/engine/types';
 import type { MapSize } from '@/engine/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
@@ -55,17 +57,20 @@ function ColorPicker({ selected, taken, onChange }: { selected: string; taken: s
   );
 }
 
-const Lobby = () => {
-  const [searchParams] = useSearchParams();
-  const initialCode = searchParams.get('code') || '';
-  
+interface PublicLobby {
+  id: string;
+  room_code: string;
+  host_name: string;
+  player_count: number;
+  map_size: string | null;
+  is_ranked: boolean;
+}
+
+function AuthCorner() {
+  const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
 
-  const [hostName, setHostName] = useState('');
-  const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
-  const [joinName, setJoinName] = useState('');
-
-  const AuthCorner = () => (
+  return (
     <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
       {!authLoading && (
         user ? (
@@ -92,6 +97,94 @@ const Lobby = () => {
       )}
     </div>
   );
+}
+
+function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) => void }) {
+  const { profile } = useAuth();
+  const [lobbies, setLobbies] = useState<PublicLobby[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchLobbies = async () => {
+    setLoading(true);
+    const { data } = await supabase
+      .from('game_sessions')
+      .select('id, room_code, host_name, player_count, map_size, is_ranked')
+      .eq('status', 'lobby')
+      .eq('is_public', true)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    setLobbies((data as PublicLobby[]) ?? []);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    fetchLobbies();
+    const interval = setInterval(fetchLobbies, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  if (loading) {
+    return <p className="text-center text-muted-foreground py-6">Loading public lobbies…</p>;
+  }
+
+  if (lobbies.length === 0) {
+    return (
+      <div className="text-center py-6 space-y-2">
+        <p className="text-muted-foreground">No public lobbies available</p>
+        <p className="text-xs text-muted-foreground">Create one or check back later!</p>
+        <Button variant="ghost" size="sm" onClick={fetchLobbies}>🔄 Refresh</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-muted-foreground">{lobbies.length} public {lobbies.length === 1 ? 'lobby' : 'lobbies'}</p>
+        <Button variant="ghost" size="sm" onClick={fetchLobbies} className="text-xs h-7">🔄 Refresh</Button>
+      </div>
+      {lobbies.map(lobby => (
+        <div key={lobby.id} className="bg-secondary/50 rounded-lg p-3 flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-sm text-card-foreground truncate">
+              {lobby.host_name}'s lobby
+              {lobby.is_ranked && <span className="ml-1.5 text-xs text-accent font-medium">⚔️ Ranked</span>}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {lobby.player_count}/8 players
+              {lobby.map_size && ` · ${MAP_SIZE_OPTIONS.find(o => o.value === lobby.map_size)?.label ?? lobby.map_size}`}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => {
+              const name = profile?.username || '';
+              if (!name) {
+                toast.error('Enter a name first or sign in');
+                return;
+              }
+              onJoin(lobby.room_code, name);
+            }}
+          >
+            Join
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const Lobby = () => {
+  const [searchParams] = useSearchParams();
+  const initialCode = searchParams.get('code') || '';
+  
+  const { user, profile, loading: authLoading } = useAuth();
+
+  const [hostName, setHostName] = useState('');
+  const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
+  const [joinName, setJoinName] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
+  const [isRanked, setIsRanked] = useState(false);
   const [connecting, setConnecting] = useState(false);
 
   const store = useGameStore();
@@ -125,14 +218,30 @@ const Lobby = () => {
   const handleCreate = async () => {
     if (!hostName.trim()) return;
     setConnecting(true);
-    try { await store.createRoom(hostName.trim()); }
-    finally { setConnecting(false); }
+    try {
+      await store.createRoom(hostName.trim());
+      // Update game session with public/ranked status after store sets gameSessionId
+      // We need to wait a tick for the store to update
+      setTimeout(async () => {
+        const gsId = useGameStore.getState().gameSessionId;
+        if (gsId) {
+          await supabase
+            .from('game_sessions')
+            .update({ is_public: isPublic, is_ranked: isRanked })
+            .eq('id', gsId);
+        }
+      }, 100);
+    } finally {
+      setConnecting(false);
+    }
   };
 
-  const handleJoin = async () => {
-    if (!joinCode.trim() || !joinName.trim()) return;
+  const handleJoin = async (code?: string, name?: string) => {
+    const c = code || joinCode.trim();
+    const n = name || joinName.trim();
+    if (!c || !n) return;
     setConnecting(true);
-    try { await store.joinRoom(joinCode.trim().toUpperCase(), joinName.trim()); }
+    try { await store.joinRoom(c.toUpperCase(), n); }
     catch { setConnecting(false); }
   };
 
@@ -306,14 +415,34 @@ const Lobby = () => {
         </header>
 
         <Tabs defaultValue={defaultTab} className="bg-card/95 backdrop-blur-sm rounded-xl border shadow-lg overflow-hidden">
-          <TabsList className="w-full grid grid-cols-2 rounded-none">
+          <TabsList className="w-full grid grid-cols-3 rounded-none">
             <TabsTrigger value="create">🌐 Create</TabsTrigger>
             <TabsTrigger value="join">🔗 Join</TabsTrigger>
+            <TabsTrigger value="browse">🔍 Browse</TabsTrigger>
           </TabsList>
 
           <TabsContent value="create" className="p-6 space-y-4">
             <p className="text-sm text-muted-foreground">Create an online room and share the code with friends.</p>
             <Input value={hostName} onChange={e => setHostName(e.target.value)} placeholder="Your name" />
+            
+            <div className="flex items-center justify-between bg-secondary/50 rounded-lg p-3">
+              <div>
+                <p className="text-sm font-medium text-card-foreground">🌍 Public Lobby</p>
+                <p className="text-xs text-muted-foreground">Visible in the lobby browser</p>
+              </div>
+              <Switch checked={isPublic} onCheckedChange={setIsPublic} />
+            </div>
+
+            {user && (
+              <div className="flex items-center justify-between bg-secondary/50 rounded-lg p-3">
+                <div>
+                  <p className="text-sm font-medium text-card-foreground">⚔️ Ranked</p>
+                  <p className="text-xs text-muted-foreground">Affects Elo rating (sign-in required)</p>
+                </div>
+                <Switch checked={isRanked} onCheckedChange={setIsRanked} />
+              </div>
+            )}
+
             <Button onClick={handleCreate} className="w-full" size="lg" disabled={!hostName.trim() || connecting}>
               {connecting ? 'Connecting…' : '🌐 Create Room'}
             </Button>
@@ -324,11 +453,26 @@ const Lobby = () => {
             <Input value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase())}
               placeholder="ROOM CODE" maxLength={6} className="text-center font-mono text-xl tracking-[0.3em]" />
             <Input value={joinName} onChange={e => setJoinName(e.target.value)} placeholder="Your name" />
-            <Button onClick={handleJoin} className="w-full" size="lg" disabled={!joinCode.trim() || !joinName.trim() || connecting}>
+            <Button onClick={() => handleJoin()} className="w-full" size="lg" disabled={!joinCode.trim() || !joinName.trim() || connecting}>
               {connecting ? 'Connecting…' : '🔗 Join Room'}
             </Button>
           </TabsContent>
+
+          <TabsContent value="browse" className="p-6">
+            <PublicLobbyBrowser onJoin={(code, name) => handleJoin(code, name)} />
+          </TabsContent>
         </Tabs>
+
+        <div className="flex gap-2 justify-center">
+          <Button variant="ghost" onClick={() => navigate('/leaderboard')} className="text-white text-sm">
+            🏆 Leaderboard
+          </Button>
+          {user && (
+            <Button variant="ghost" onClick={() => navigate('/friends')} className="text-white text-sm">
+              👥 Friends
+            </Button>
+          )}
+        </div>
       </div>
     </main>
   );
