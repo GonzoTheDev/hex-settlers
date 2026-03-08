@@ -315,6 +315,8 @@ interface GameStore {
     pings: [] as Ping[],
     gameSessionId: null as string | null,
     isSpectator: false,
+    isRanked: false,
+    playerAuthIds: {} as Record<number, string>,
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
     setVpTarget: (vp) => set({ vpTarget: vp }),
