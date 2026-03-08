@@ -239,7 +239,7 @@ const Lobby = () => {
 
   const handleJoin = async (code?: string, name?: string) => {
     const c = code || joinCode.trim();
-    const n = name || joinName.trim();
+    const n = name || (user ? profile?.username || '' : joinName.trim());
     if (!c || !n) return;
     setConnecting(true);
     try { await store.joinRoom(c.toUpperCase(), n, user?.id); }
