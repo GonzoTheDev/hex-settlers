@@ -88,7 +88,7 @@ interface GameStore {
   setIsRanked: (ranked: boolean) => void;
   setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
-  createRoom: (hostName: string) => Promise<void>;
+  createRoom: (hostName: string, opts?: { isPublic?: boolean; isRanked?: boolean }) => Promise<void>;
   joinRoom: (code: string, playerName: string, authId?: string) => Promise<void>;
   startNetworkGame: () => void;
   leaveRoom: () => void;
@@ -399,7 +399,7 @@ interface GameStore {
       set({ state, ...dm, networkMode: 'local', localPlayerId: 0 });
     },
 
-    createRoom: async (hostName) => {
+    createRoom: async (hostName, opts) => {
       // Check ban first
       const banCheck = await checkBan();
       if (banCheck.banned) {
@@ -409,8 +409,8 @@ interface GameStore {
       const code = generateCode();
       const session = new GameSession(code, handleMessage);
       await session.connect();
-      const gsId = await trackGameCreated(code, hostName, get().mapSize);
-      set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null, gameSessionId: gsId });
+      const gsId = await trackGameCreated(code, hostName, get().mapSize, undefined, { isPublic: opts?.isPublic, isRanked: opts?.isRanked });
+      set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null, gameSessionId: gsId, isRanked: opts?.isRanked ?? false });
     },
 
     joinRoom: async (code, playerName, authId?) => {

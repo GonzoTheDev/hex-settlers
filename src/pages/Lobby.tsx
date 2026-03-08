@@ -219,23 +219,11 @@ const Lobby = () => {
     if (!hostName.trim()) return;
     setConnecting(true);
     try {
-      await store.createRoom(hostName.trim());
-      // Set ranked status in store
-      store.setIsRanked(isRanked);
+      await store.createRoom(hostName.trim(), { isPublic, isRanked });
       // Set host's auth ID if signed in
       if (user?.id) {
         store.setPlayerAuthId(0, user.id);
       }
-      // Update game session with public/ranked status after store sets gameSessionId
-      setTimeout(async () => {
-        const gsId = useGameStore.getState().gameSessionId;
-        if (gsId) {
-          await supabase
-            .from('game_sessions')
-            .update({ is_public: isPublic, is_ranked: isRanked })
-            .eq('id', gsId);
-        }
-      }, 100);
     } finally {
       setConnecting(false);
     }
