@@ -145,7 +145,7 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
       <div className="text-center py-6 space-y-2">
         <p className="text-muted-foreground">No public lobbies available</p>
         <p className="text-xs text-muted-foreground">Create one or check back later!</p>
-        <Button variant="ghost" size="sm" onClick={fetchLobbies}>🔄 Refresh</Button>
+        <Button variant="ghost" size="sm" onClick={() => fetchLobbies(true)}>🔄 Refresh</Button>
       </div>
     );
   }
