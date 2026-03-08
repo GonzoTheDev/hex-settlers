@@ -465,8 +465,15 @@ const Lobby = () => {
             <p className="text-sm text-muted-foreground">Enter the room code shared by the host.</p>
             <Input value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase())}
               placeholder="ROOM CODE" maxLength={6} className="text-center font-mono text-xl tracking-[0.3em]" />
-            <Input value={joinName} onChange={e => setJoinName(e.target.value)} placeholder="Your name" />
-            <Button onClick={() => handleJoin()} className="w-full" size="lg" disabled={!joinCode.trim() || !joinName.trim() || connecting}>
+            {user ? (
+              <div className="bg-secondary/50 rounded-lg p-3">
+                <p className="text-xs text-muted-foreground">Playing as</p>
+                <p className="text-sm font-semibold text-card-foreground">{profile?.username}</p>
+              </div>
+            ) : (
+              <Input value={joinName} onChange={e => setJoinName(e.target.value)} placeholder="Your name" />
+            )}
+            <Button onClick={() => handleJoin()} className="w-full" size="lg" disabled={!joinCode.trim() || (!user && !joinName.trim()) || connecting}>
               {connecting ? 'Connecting…' : '🔗 Join Room'}
             </Button>
           </TabsContent>
