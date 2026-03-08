@@ -220,14 +220,17 @@ const Lobby = () => {
     setConnecting(true);
     try {
       await store.createRoom(hostName.trim());
-      // Update game session with public/ranked status
-      const gsId = store.gameSessionId;
-      if (gsId) {
-        await supabase
-          .from('game_sessions')
-          .update({ is_public: isPublic, is_ranked: isRanked })
-          .eq('id', gsId);
-      }
+      // Update game session with public/ranked status after store sets gameSessionId
+      // We need to wait a tick for the store to update
+      setTimeout(async () => {
+        const gsId = useGameStore.getState().gameSessionId;
+        if (gsId) {
+          await supabase
+            .from('game_sessions')
+            .update({ is_public: isPublic, is_ranked: isRanked })
+            .eq('id', gsId);
+        }
+      }, 100);
     } finally {
       setConnecting(false);
     }
