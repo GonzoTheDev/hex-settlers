@@ -105,8 +105,8 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
   const [lobbies, setLobbies] = useState<PublicLobby[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchLobbies = async () => {
-    setLoading(true);
+  const fetchLobbies = async (showLoading = false) => {
+    if (showLoading) setLoading(true);
     const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
     const { data } = await supabase
       .from('game_sessions')
@@ -121,8 +121,8 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
   };
 
   useEffect(() => {
-    fetchLobbies();
-    const interval = setInterval(fetchLobbies, 5000);
+    fetchLobbies(true);
+    const interval = setInterval(() => fetchLobbies(false), 10000);
     return () => clearInterval(interval);
   }, []);
 
