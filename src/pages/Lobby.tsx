@@ -222,11 +222,12 @@ const Lobby = () => {
   const defaultTab = initialCode ? 'join' : 'create';
 
   const handleCreate = async () => {
-    if (!hostName.trim()) return;
+    const name = user ? profile?.username || '' : hostName.trim();
+    if (!name) return;
     setConnecting(true);
     try {
-      await store.createRoom(hostName.trim(), { isPublic, isRanked });
-      // Set host's auth ID if signed in
+      const displayLobbyName = lobbyName.trim() || `${name}'s Lobby`;
+      await store.createRoom(name, { isPublic, isRanked, lobbyName: displayLobbyName });
       if (user?.id) {
         store.setPlayerAuthId(0, user.id);
       }
