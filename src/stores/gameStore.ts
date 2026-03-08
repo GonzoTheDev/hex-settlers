@@ -43,6 +43,8 @@ interface GameStore {
   isSpectator: boolean;
   isRanked: boolean;
   playerAuthIds: Record<number, string>;
+  setIsRanked: (ranked: boolean) => void;
+  setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
   joinRoom: (code: string, playerName: string) => Promise<void>;
