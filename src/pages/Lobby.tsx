@@ -58,6 +58,7 @@ const Lobby = () => {
   const [searchParams] = useSearchParams();
   const initialCode = searchParams.get('code') || '';
   
+  const { profile } = useAuth();
   const [hostName, setHostName] = useState('');
   const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [joinName, setJoinName] = useState('');
@@ -65,6 +66,14 @@ const Lobby = () => {
 
   const store = useGameStore();
   const navigate = useNavigate();
+
+  // Auto-fill names from profile
+  useEffect(() => {
+    if (profile?.username) {
+      setHostName(prev => prev || profile.username);
+      setJoinName(prev => prev || profile.username);
+    }
+  }, [profile]);
 
   // Show lobby errors as toasts
   useEffect(() => {
