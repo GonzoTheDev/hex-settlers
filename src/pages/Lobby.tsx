@@ -100,7 +100,8 @@ function AuthCorner() {
 }
 
 function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) => void }) {
-  const { profile } = useAuth();
+  const navigate = useNavigate();
+  const { user, profile } = useAuth();
   const [lobbies, setLobbies] = useState<PublicLobby[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -122,6 +123,16 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
     const interval = setInterval(fetchLobbies, 5000);
     return () => clearInterval(interval);
   }, []);
+
+  if (!user) {
+    return (
+      <div className="text-center py-6 space-y-3">
+        <p className="text-muted-foreground">Sign in to browse and join public lobbies</p>
+        <p className="text-xs text-muted-foreground">Guest players can join private games using a room code</p>
+        <Button onClick={() => navigate('/auth')} size="sm">Sign In</Button>
+      </div>
+    );
+  }
 
   if (loading) {
     return <p className="text-center text-muted-foreground py-6">Loading public lobbies…</p>;
@@ -157,14 +168,7 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
           </div>
           <Button
             size="sm"
-            onClick={() => {
-              const name = profile?.username || '';
-              if (!name) {
-                toast.error('Enter a name first or sign in');
-                return;
-              }
-              onJoin(lobby.room_code, name);
-            }}
+            onClick={() => onJoin(lobby.room_code, profile?.username || '')}
           >
             Join
           </Button>
