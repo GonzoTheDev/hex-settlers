@@ -187,6 +187,7 @@ const Lobby = () => {
   const { user, profile, loading: authLoading } = useAuth();
 
   const [hostName, setHostName] = useState('');
+  const [lobbyName, setLobbyName] = useState('');
   const [joinCode, setJoinCode] = useState(initialCode.toUpperCase());
   const [joinName, setJoinName] = useState('');
   const [isPublic, setIsPublic] = useState(false);
@@ -196,10 +197,9 @@ const Lobby = () => {
   const store = useGameStore();
   const navigate = useNavigate();
 
-  // Auto-fill names from profile
+  // Auto-fill guest name from profile
   useEffect(() => {
     if (profile?.username) {
-      setHostName(prev => prev || profile.username);
       setJoinName(prev => prev || profile.username);
     }
   }, [profile]);
