@@ -89,7 +89,7 @@ interface GameStore {
   setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
   createRoom: (hostName: string) => Promise<void>;
-  joinRoom: (code: string, playerName: string) => Promise<void>;
+  joinRoom: (code: string, playerName: string, authId?: string) => Promise<void>;
   startNetworkGame: () => void;
   leaveRoom: () => void;
   setLobbyTimerSeconds: (seconds: number | null) => void;
