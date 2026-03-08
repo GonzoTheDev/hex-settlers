@@ -160,7 +160,7 @@ const Lobby = () => {
         style={{ backgroundImage: 'url(/images/hero-bg.png)', backgroundSize: 'cover', backgroundPosition: 'center' }}
       >
         <div className="absolute inset-0 bg-black/50" />
-        <div className="max-w-md w-full space-y-6 relative z-10">
+        <AuthCorner />
           <header className="text-center">
             <h1 className="text-4xl font-black text-white drop-shadow-lg mb-2">⬡ Hex Settlers</h1>
             <p className="text-white/70">Online Lobby</p>
