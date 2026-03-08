@@ -1,7 +1,10 @@
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
 const Index = () => {
   const navigate = useNavigate();
+  const { user, profile, loading } = useAuth();
 
   return (
     <main
@@ -13,8 +16,34 @@ const Index = () => {
         backgroundRepeat: 'no-repeat',
       }}
     >
-      {/* Dark overlay for readability */}
       <div className="absolute inset-0 bg-black/40" />
+
+      {/* Auth corner */}
+      <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+        {!loading && (
+          user ? (
+            <button
+              onClick={() => navigate('/profile')}
+              className="flex items-center gap-2 bg-black/40 hover:bg-black/60 backdrop-blur-sm rounded-full pl-3 pr-4 py-1.5 transition-colors cursor-pointer"
+            >
+              <Avatar className="w-7 h-7 border border-white/30">
+                <AvatarImage src={profile?.avatar_url ?? undefined} />
+                <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+                  {profile?.username?.charAt(0)?.toUpperCase() ?? '?'}
+                </AvatarFallback>
+              </Avatar>
+              <span className="text-white text-sm font-medium">{profile?.username ?? 'Profile'}</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => navigate('/auth')}
+              className="bg-black/40 hover:bg-black/60 backdrop-blur-sm text-white text-sm font-medium rounded-full px-4 py-1.5 transition-colors cursor-pointer"
+            >
+              Sign In
+            </button>
+          )
+        )}
+      </div>
 
       <div className="relative z-10 flex flex-col items-center gap-8 px-4 text-center mb-20">
         <h1 className="text-6xl sm:text-8xl font-black text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.7)] tracking-tight leading-none">
