@@ -85,6 +85,8 @@ const Game = () => {
 
       {!isSpectator && (isMapVote ? (
         <MapVoteBanner />
+      ) : isNumberVote ? (
+        <NumberVoteBanner />
       ) : (
         <ActionTray />
       ))}
