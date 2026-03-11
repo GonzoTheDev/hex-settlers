@@ -13,6 +13,7 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number, string>) {
   // Build placement list: winner is 1st, then rank others by VP descending
   const winnerId = state.winner;
+  console.log('[Elo] updateEloAfterGame called. winnerId:', winnerId, 'playerAuthIds:', playerAuthIds);
   if (winnerId === null || winnerId === undefined) return;
 
   const activePlayers = state.players.filter(p => !p.resigned);
@@ -29,22 +30,26 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
 
   for (const p of sorted) {
     const authId = playerAuthIds[p.id];
+    console.log('[Elo] Player', p.id, p.name, '-> authId:', authId);
     if (!authId) continue; // Skip players without auth (not signed in)
     if (p.id === winnerId) winnerUserId = authId;
     players.push({ userId: authId, placement });
     placement++;
   }
 
+  console.log('[Elo] Final players list:', players, 'winnerUserId:', winnerUserId);
   if (players.length < 2 || !winnerUserId) return;
 
   try {
-    await fetch(`${SUPABASE_URL}/functions/v1/update-elo`, {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/update-elo`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
       body: JSON.stringify({ players, winnerUserId }),
     });
+    const result = await res.json();
+    console.log('[Elo] update-elo response:', result);
   } catch (e) {
-    console.warn('Elo update failed:', e);
+    console.warn('[Elo] Elo update failed:', e);
   }
 }
 
