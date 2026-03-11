@@ -374,6 +374,17 @@ const Lobby = () => {
                     ))}
                   </div>
                 </div>
+
+                <div className="flex items-center justify-between px-2">
+                  <label className="text-sm font-medium text-card-foreground">🙈 Hide Numbers During Setup</label>
+                  <Switch
+                    checked={store.hideNumbers}
+                    onCheckedChange={(checked) => {
+                      store.setHideNumbers(checked);
+                      store.session?.send('lobby_hide_numbers', { hideNumbers: checked });
+                    }}
+                  />
+                </div>
               </>
             )}
 
