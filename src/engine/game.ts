@@ -51,7 +51,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     mapSize, mapVotes: {}, mapVoteComplete: false,
     turnOrder: playerNames.map((_, i) => i),
     vpTarget,
-    hideNumbers: false,
+    hideNumbers,
     numberVotes: {},
     numberVoteComplete: false,
   };
