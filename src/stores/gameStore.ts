@@ -407,7 +407,7 @@ interface GameStore {
 
     startGame: (names, colors, timerSeconds, mapSize) => {
       const ms = mapSize ?? get().mapSize;
-      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget);
+      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget, get().hideNumbers);
       const dm = deriveModeForLocal(state);
       set({ state, ...dm, networkMode: 'local', localPlayerId: 0 });
     },
