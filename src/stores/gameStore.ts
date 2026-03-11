@@ -136,7 +136,7 @@ interface GameStore {
 
   const deriveMode = (state: GameState, pid: number): { mode: Mode; validTargets: string[] } => {
     if (state.phase === 'finished') return { mode: 'none', validTargets: [] };
-    if (state.phase === 'map_vote') return { mode: 'none', validTargets: [] };
+    if (state.phase === 'map_vote' || state.phase === 'number_vote') return { mode: 'none', validTargets: [] };
     if (state.currentPlayer !== pid && state.phase !== 'robber_discard') {
       return { mode: 'none', validTargets: [] };
     }
