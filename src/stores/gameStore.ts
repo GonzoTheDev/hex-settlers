@@ -170,6 +170,9 @@ interface GameStore {
       case 'voteMap':
         ns = Engine.voteMap(state, pid, intent.vote);
         break;
+      case 'voteNumbers':
+        ns = Engine.voteNumbers(state, pid, intent.vote);
+        break;
       case 'rollDice':
         if (state.currentPlayer === pid && state.phase === 'roll') ns = Engine.rollDice(state);
         break;
