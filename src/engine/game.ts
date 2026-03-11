@@ -23,7 +23,7 @@ function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard', vpTarget: number = 10): GameState {
+export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard', vpTarget: number = 10, hideNumbers: boolean = false): GameState {
   const size = hexSizeForMap(mapSize);
   const hexes = generateHexes(mapSize);
   const { vertices, edges } = buildTopology(hexes, size, mapSize);
@@ -51,6 +51,9 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     mapSize, mapVotes: {}, mapVoteComplete: false,
     turnOrder: playerNames.map((_, i) => i),
     vpTarget,
+    hideNumbers,
+    numberVotes: {},
+    numberVoteComplete: false,
   };
 }
 
@@ -105,6 +108,41 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
       rollForTurnOrder(s);
       s.log = [...s.log, "Let's play!"];
       s.phase = 'setup_settlement';
+    }
+  }
+  return s;
+}
+
+export function voteNumbers(state: GameState, playerId: number, vote: 'keep' | 'reroll'): GameState {
+  if (state.phase !== 'number_vote') return state;
+  const s = deepClone(state);
+  s.numberVotes[playerId] = vote;
+  s.log = [...s.log, `${s.players[playerId].name} voted to ${vote === 'keep' ? 'keep' : 're-roll'} the numbers`];
+
+  const totalVotes = Object.keys(s.numberVotes).length;
+  if (totalVotes === s.players.length) {
+    const rerollCount = Object.values(s.numberVotes).filter(v => v === 'reroll').length;
+    const keepCount = totalVotes - rerollCount;
+
+    if (rerollCount > keepCount) {
+      s.log = [...s.log, '🗳️ Majority voted to re-roll numbers! Generating new numbers...'];
+      const nonDesertHexes = s.hexes.filter(h => h.terrain !== 'desert');
+      const newHexes = generateHexes(s.mapSize);
+      const newNonDesert = newHexes.filter(h => h.terrain !== 'desert');
+      const newNumbers = shuffleArray(newNonDesert.map(h => h.number).filter((n): n is number => n !== null));
+      let ni = 0;
+      for (const hex of nonDesertHexes) {
+        hex.number = newNumbers[ni++] ?? hex.number;
+      }
+      s.numberVotes = {};
+    } else {
+      s.log = [...s.log, '🗳️ Majority voted to keep the numbers!'];
+      s.numberVoteComplete = true;
+      s.phase = 'roll';
+      s.currentPlayer = s.turnOrder[0];
+      s.turnNumber = 1;
+      if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
+      s.log = [...s.log, "Let's play!"];
     }
   }
   return s;
@@ -171,11 +209,18 @@ export function placeSetupRoad(state: GameState, ek: string): GameState {
     s.currentPlayer = s.turnOrder[n - 1];
     s.phase = 'setup_settlement';
   } else if (s.setupRound === 2 && s.setupIndex >= n) {
-    s.phase = 'roll';
-    s.currentPlayer = s.turnOrder[0];
-    s.turnNumber = 1;
-    if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
-    s.log = [...s.log, 'Setup complete! Game begins.'];
+    if (s.hideNumbers) {
+      // Reveal numbers and go to number vote phase
+      s.phase = 'number_vote';
+      s.numberVotes = {};
+      s.log = [...s.log, 'Setup complete! Numbers revealed — vote to keep or re-roll the numbers.'];
+    } else {
+      s.phase = 'roll';
+      s.currentPlayer = s.turnOrder[0];
+      s.turnNumber = 1;
+      if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
+      s.log = [...s.log, 'Setup complete! Game begins.'];
+    }
   } else {
     const idx = s.setupRound === 1 ? s.setupIndex : n - 1 - s.setupIndex;
     s.currentPlayer = s.turnOrder[idx];

@@ -116,6 +116,9 @@ interface GameStore {
   rejectTrade: () => void;
   resign: () => void;
   voteMap: (vote: 'keep' | 'reroll') => void;
+  voteNumbers: (vote: 'keep' | 'reroll') => void;
+  setHideNumbers: (hide: boolean) => void;
+  hideNumbers: boolean;
   addPing: (x: number, y: number) => void;
   spectateRoom: (code: string) => Promise<void>;
 }
@@ -133,7 +136,7 @@ interface GameStore {
 
   const deriveMode = (state: GameState, pid: number): { mode: Mode; validTargets: string[] } => {
     if (state.phase === 'finished') return { mode: 'none', validTargets: [] };
-    if (state.phase === 'map_vote') return { mode: 'none', validTargets: [] };
+    if (state.phase === 'map_vote' || state.phase === 'number_vote') return { mode: 'none', validTargets: [] };
     if (state.currentPlayer !== pid && state.phase !== 'robber_discard') {
       return { mode: 'none', validTargets: [] };
     }
@@ -166,6 +169,9 @@ interface GameStore {
     switch (intent.action) {
       case 'voteMap':
         ns = Engine.voteMap(state, pid, intent.vote);
+        break;
+      case 'voteNumbers':
+        ns = Engine.voteNumbers(state, pid, intent.vote);
         break;
       case 'rollDice':
         if (state.currentPlayer === pid && state.phase === 'roll') ns = Engine.rollDice(state);
@@ -280,6 +286,7 @@ interface GameStore {
            store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
            store.session?.send('lobby_map_size', { mapSize: get().mapSize });
            store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
+           store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
         } else {
           if (store.lobbyPlayers.length >= 8) return;
           // Reject guests from ranked lobbies
@@ -303,6 +310,7 @@ interface GameStore {
           store.session?.send('lobby_timer', { seconds: get().turnTimerSeconds });
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
           store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
+          store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
@@ -325,6 +333,8 @@ interface GameStore {
         set({ mapSize: data.mapSize });
       } else if (type === 'lobby_vp_target') {
         set({ vpTarget: data.vpTarget });
+      } else if (type === 'lobby_hide_numbers') {
+        set({ hideNumbers: data.hideNumbers });
       } else if (type === 'join_error') {
         if (data.clientId === store.clientId) {
           set({ lobbyError: data.error });
@@ -380,11 +390,13 @@ interface GameStore {
     isSpectator: false,
     isRanked: false,
     playerAuthIds: {} as Record<number, string>,
+    hideNumbers: false,
     setIsRanked: (ranked) => set({ isRanked: ranked }),
     setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
     setVpTarget: (vp) => set({ vpTarget: vp }),
+    setHideNumbers: (hide) => set({ hideNumbers: hide }),
 
     setLobbyPlayerColor: (playerIndex, color) => {
       const { lobbyPlayers, networkMode, session } = get();
@@ -399,7 +411,7 @@ interface GameStore {
 
     startGame: (names, colors, timerSeconds, mapSize) => {
       const ms = mapSize ?? get().mapSize;
-      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget);
+      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget, get().hideNumbers);
       const dm = deriveModeForLocal(state);
       set({ state, ...dm, networkMode: 'local', localPlayerId: 0 });
     },
@@ -465,7 +477,7 @@ interface GameStore {
     startNetworkGame: () => {
       const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize, gameSessionId } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
-      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget);
+      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget, get().hideNumbers);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
@@ -495,6 +507,23 @@ interface GameStore {
       broadcast();
     },
 
+    voteNumbers: (vote) => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state || state.phase !== 'number_vote') return;
+
+      if (networkMode === 'client') {
+        session?.send('intent', { action: 'voteNumbers', playerId: localPlayerId, vote });
+        return;
+      }
+
+      const pid = networkMode === 'local' ? 
+        state.players.find(p => state.numberVotes[p.id] === undefined)?.id ?? 0 
+        : localPlayerId;
+      const ns = Engine.voteNumbers(state, pid, vote);
+      const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
+      set({ state: ns, ...dm });
+      broadcast();
+    },
     onVertexClick: (key) => {
       const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
