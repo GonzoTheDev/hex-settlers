@@ -412,7 +412,12 @@ interface GameStore {
         return;
       }
       const code = generateCode();
-      const session = new GameSession(code, handleMessage);
+      const session = new GameSession(code, handleMessage, {
+        onAllLeft: () => {
+          const { gameSessionId: gsId } = get();
+          if (gsId) updateGameStatus(gsId, 'finished');
+        },
+      });
       await session.connect();
       const gsId = await trackGameCreated(code, hostName, get().mapSize, undefined, { isPublic: opts?.isPublic, isRanked: opts?.isRanked, lobbyName: opts?.lobbyName });
       set({ roomCode: code, session, networkMode: 'host', localPlayerId: 0, lobbyPlayers: [{ name: hostName, color: PLAYER_COLORS[0] }], clientId: null, lobbyError: null, gameSessionId: gsId, isRanked: opts?.isRanked ?? false });
@@ -426,7 +431,12 @@ interface GameStore {
         return;
       }
       const cid = crypto.randomUUID();
-      const session = new GameSession(code, handleMessage);
+      const session = new GameSession(code, handleMessage, {
+        onAllLeft: () => {
+          const { gameSessionId: gsId } = get();
+          if (gsId) updateGameStatus(gsId, 'finished');
+        },
+      });
       await session.connect();
       set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null });
       session.send('join_request', { name: playerName, clientId: cid, authId: authId || null });
