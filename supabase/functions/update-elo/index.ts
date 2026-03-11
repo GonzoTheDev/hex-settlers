@@ -95,6 +95,8 @@ Deno.serve(async (req) => {
     }
 
     const eloChanges = calculatePlacementElo(playerData);
+    console.log('[update-elo] playerData:', JSON.stringify(playerData));
+    console.log('[update-elo] eloChanges:', JSON.stringify(eloChanges));
 
     // Update each player's profile
     const updates = [];
