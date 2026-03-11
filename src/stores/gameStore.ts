@@ -386,11 +386,13 @@ interface GameStore {
     isSpectator: false,
     isRanked: false,
     playerAuthIds: {} as Record<number, string>,
+    hideNumbers: false,
     setIsRanked: (ranked) => set({ isRanked: ranked }),
     setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
     setVpTarget: (vp) => set({ vpTarget: vp }),
+    setHideNumbers: (hide) => set({ hideNumbers: hide }),
 
     setLobbyPlayerColor: (playerIndex, color) => {
       const { lobbyPlayers, networkMode, session } = get();
