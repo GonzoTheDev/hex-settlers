@@ -463,11 +463,6 @@ interface GameStore {
     },
 
     leaveRoom: () => {
-      const { networkMode, gameSessionId } = get();
-      // If host leaves, mark session as closed
-      if (networkMode === 'host' && gameSessionId) {
-        updateGameStatus(gameSessionId, 'finished');
-      }
       get().session?.disconnect();
       set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {} });
     },
