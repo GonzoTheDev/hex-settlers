@@ -233,11 +233,14 @@ interface GameStore {
       get().session?.send('state_update', ns);
       // Track game finish
       const gsId = get().gameSessionId;
-      if (ns.phase === 'finished' && gsId) {
+      if (ns.phase === 'finished') {
         const winnerName = ns.winner !== undefined && ns.winner !== null ? ns.players[ns.winner]?.name : undefined;
-        updateGameStatus(gsId, 'finished', { winnerName });
+        if (gsId) {
+          updateGameStatus(gsId, 'finished', { winnerName });
+        }
         // Update Elo for ranked games
         const { isRanked, playerAuthIds } = get();
+        console.log('[Elo] Game finished. isRanked:', isRanked, 'winner:', ns.winner, 'playerAuthIds:', playerAuthIds, 'gameSessionId:', gsId);
         if (isRanked && ns.winner !== null && ns.winner !== undefined) {
           updateEloAfterGame(ns, playerAuthIds);
         }
