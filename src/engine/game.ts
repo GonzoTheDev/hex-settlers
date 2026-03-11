@@ -209,18 +209,9 @@ export function placeSetupRoad(state: GameState, ek: string): GameState {
     s.currentPlayer = s.turnOrder[n - 1];
     s.phase = 'setup_settlement';
   } else if (s.setupRound === 2 && s.setupIndex >= n) {
-    if (s.hideNumbers) {
-      // Reveal numbers and go to number vote phase
-      s.phase = 'number_vote';
-      s.numberVotes = {};
-      s.log = [...s.log, 'Setup complete! Numbers revealed — vote to keep or re-roll the numbers.'];
-    } else {
-      s.phase = 'roll';
-      s.currentPlayer = s.turnOrder[0];
-      s.turnNumber = 1;
-      if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
-      s.log = [...s.log, 'Setup complete! Game begins.'];
-    }
+    s.phase = 'number_vote';
+    s.numberVotes = {};
+    s.log = [...s.log, `Setup complete!${s.hideNumbers ? ' Numbers revealed —' : ''} Vote to keep or re-roll the numbers.`];
   } else {
     const idx = s.setupRound === 1 ? s.setupIndex : n - 1 - s.setupIndex;
     s.currentPlayer = s.turnOrder[idx];
