@@ -333,6 +333,8 @@ interface GameStore {
         set({ mapSize: data.mapSize });
       } else if (type === 'lobby_vp_target') {
         set({ vpTarget: data.vpTarget });
+      } else if (type === 'lobby_hide_numbers') {
+        set({ hideNumbers: data.hideNumbers });
       } else if (type === 'join_error') {
         if (data.clientId === store.clientId) {
           set({ lobbyError: data.error });
