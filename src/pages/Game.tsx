@@ -5,6 +5,7 @@ import { ActionTray } from '@/components/game/ActionTray';
 import { GameLog } from '@/components/game/GameLog';
 import { BuildCostsCard } from '@/components/game/BuildCostsCard';
 import { MapVoteBanner } from '@/components/game/MapVoteBanner';
+import { NumberVoteBanner } from '@/components/game/NumberVoteBanner';
 import { useGameStore } from '@/stores/gameStore';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
