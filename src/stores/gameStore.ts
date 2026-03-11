@@ -247,10 +247,12 @@ interface GameStore {
         if (gsId) {
           updateGameStatus(gsId, 'finished', { winnerName });
         }
-        // Update Elo for ranked games
+        // Update Elo for ranked games (host triggers it)
         const { isRanked, playerAuthIds } = get();
-        console.log('[Elo] Game finished. isRanked:', isRanked, 'winner:', ns.winner, 'playerAuthIds:', playerAuthIds, 'gameSessionId:', gsId);
+        console.log('[Elo] Host: Game finished. isRanked:', isRanked, 'winner:', ns.winner, 'playerAuthIds:', playerAuthIds);
         if (isRanked && ns.winner !== null && ns.winner !== undefined) {
+          // Broadcast auth IDs so clients can also see them in logs
+          get().session?.send('elo_update_info', { playerAuthIds, isRanked });
           updateEloAfterGame(ns, playerAuthIds);
         }
       }
