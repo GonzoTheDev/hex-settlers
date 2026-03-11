@@ -146,7 +146,7 @@ const Game = () => {
                       <span className="font-mono font-bold tracking-widest text-accent text-sm">{roomCode}</span>
                     </div>
                   )}
-                  {isMapVote ? <MapVoteBanner /> : <ActionTray />}
+                  {isMapVote ? <MapVoteBanner /> : isNumberVote ? <NumberVoteBanner /> : <ActionTray />}
                 </>
               )}
               {mobilePanel === 'players' && <PlayerPanel />}
