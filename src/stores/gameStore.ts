@@ -16,11 +16,12 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
   console.log('[Elo] updateEloAfterGame called. winnerId:', winnerId, 'playerAuthIds:', playerAuthIds);
   if (winnerId === null || winnerId === undefined) return;
 
-  const activePlayers = state.players.filter(p => !p.resigned);
-  // Sort by VP descending, winner always first
-  const sorted = [...activePlayers].sort((a, b) => {
+  // Include resigned players so ranked stats/elo still update when a match ends by resignations
+  // Order: winner first, then active players, then resigned players; each group by VP desc
+  const sorted = [...state.players].sort((a, b) => {
     if (a.id === winnerId) return -1;
     if (b.id === winnerId) return 1;
+    if (a.resigned !== b.resigned) return a.resigned ? 1 : -1;
     return getVictoryPoints(state, b.id) - getVictoryPoints(state, a.id);
   });
 
