@@ -116,6 +116,9 @@ interface GameStore {
   rejectTrade: () => void;
   resign: () => void;
   voteMap: (vote: 'keep' | 'reroll') => void;
+  voteNumbers: (vote: 'keep' | 'reroll') => void;
+  setHideNumbers: (hide: boolean) => void;
+  hideNumbers: boolean;
   addPing: (x: number, y: number) => void;
   spectateRoom: (code: string) => Promise<void>;
 }
