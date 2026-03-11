@@ -520,7 +520,7 @@ interface GameStore {
       set({ state: ns, ...dm });
       broadcast();
     },
-
+    onVertexClick: (key) => {
       const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
 
