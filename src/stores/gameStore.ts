@@ -503,7 +503,24 @@ interface GameStore {
       broadcast();
     },
 
-    onVertexClick: (key) => {
+    voteNumbers: (vote) => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state || state.phase !== 'number_vote') return;
+
+      if (networkMode === 'client') {
+        session?.send('intent', { action: 'voteNumbers', playerId: localPlayerId, vote });
+        return;
+      }
+
+      const pid = networkMode === 'local' ? 
+        state.players.find(p => state.numberVotes[p.id] === undefined)?.id ?? 0 
+        : localPlayerId;
+      const ns = Engine.voteNumbers(state, pid, vote);
+      const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
+      set({ state: ns, ...dm });
+      broadcast();
+    },
+
       const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
 
