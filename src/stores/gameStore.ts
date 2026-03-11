@@ -38,7 +38,36 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
   }
 
   console.log('[Elo] Final players list:', players, 'winnerUserId:', winnerUserId);
-  if (players.length < 2 || !winnerUserId) return;
+  if (players.length < 1 || !winnerUserId) return;
+
+  // If only 1 authenticated player (e.g. vs AI), update their stats directly
+  if (players.length === 1) {
+    console.log('[Elo] Solo authenticated player vs AI - updating stats directly');
+    const { supabase } = await import('@/integrations/supabase/client');
+    const userId = players[0].userId;
+    const isWinner = userId === winnerUserId;
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('elo, games_played, games_won, losses')
+      .eq('id', userId)
+      .single();
+    if (!profile) { console.warn('[Elo] Profile not found for', userId); return; }
+    
+    // Small Elo change for AI games (reduced K-factor)
+    const eloChange = isWinner ? 8 : -8;
+    const newElo = Math.max(0, profile.elo + eloChange);
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        elo: newElo,
+        games_played: profile.games_played + 1,
+        games_won: profile.games_won + (isWinner ? 1 : 0),
+        losses: profile.losses + (isWinner ? 0 : 1),
+      })
+      .eq('id', userId);
+    console.log('[Elo] Solo update result:', error ? error : `elo ${profile.elo} -> ${newElo}`);
+    return;
+  }
 
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/update-elo`, {
