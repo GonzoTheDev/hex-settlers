@@ -55,7 +55,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { players, winnerUserId } = await req.json();
+    const body = await req.json();
+    console.log('[update-elo] Received body:', JSON.stringify(body));
+    const { players, winnerUserId } = body;
     // players: Array<{ userId: string, placement: number }>
     // winnerUserId: string (the user who won)
 
