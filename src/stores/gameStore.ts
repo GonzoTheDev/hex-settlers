@@ -71,6 +71,7 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
   }
 
   try {
+    console.log('[Elo] Calling update-elo edge function with:', JSON.stringify({ players, winnerUserId }));
     const res = await fetch(`${SUPABASE_URL}/functions/v1/update-elo`, {
       method: 'POST',
       headers: {
