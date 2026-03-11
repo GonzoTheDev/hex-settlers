@@ -108,6 +108,9 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
       rollForTurnOrder(s);
       s.log = [...s.log, "Let's play!"];
       s.phase = 'setup_settlement';
+    }
+  }
+  return s;
 }
 
 export function voteNumbers(state: GameState, playerId: number, vote: 'keep' | 'reroll'): GameState {
@@ -123,12 +126,9 @@ export function voteNumbers(state: GameState, playerId: number, vote: 'keep' | '
 
     if (rerollCount > keepCount) {
       s.log = [...s.log, '🗳️ Majority voted to re-roll numbers! Generating new numbers...'];
-      // Re-roll only the numbers, keep terrain and topology
       const nonDesertHexes = s.hexes.filter(h => h.terrain !== 'desert');
-      // Standard number distribution based on map size
       const newHexes = generateHexes(s.mapSize);
       const newNonDesert = newHexes.filter(h => h.terrain !== 'desert');
-      // Assign new numbers from shuffled distribution
       const newNumbers = shuffleArray(newNonDesert.map(h => h.number).filter((n): n is number => n !== null));
       let ni = 0;
       for (const hex of nonDesertHexes) {
@@ -144,9 +144,6 @@ export function voteNumbers(state: GameState, playerId: number, vote: 'keep' | '
       if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
       s.log = [...s.log, "Let's play!"];
     }
-  }
-  return s;
-}
   }
   return s;
 }
