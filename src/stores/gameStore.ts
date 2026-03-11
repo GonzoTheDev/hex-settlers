@@ -431,7 +431,12 @@ interface GameStore {
         return;
       }
       const cid = crypto.randomUUID();
-      const session = new GameSession(code, handleMessage);
+      const session = new GameSession(code, handleMessage, {
+        onAllLeft: () => {
+          const { gameSessionId: gsId } = get();
+          if (gsId) updateGameStatus(gsId, 'finished');
+        },
+      });
       await session.connect();
       set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null });
       session.send('join_request', { name: playerName, clientId: cid, authId: authId || null });
