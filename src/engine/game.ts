@@ -108,7 +108,45 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
       rollForTurnOrder(s);
       s.log = [...s.log, "Let's play!"];
       s.phase = 'setup_settlement';
+}
+
+export function voteNumbers(state: GameState, playerId: number, vote: 'keep' | 'reroll'): GameState {
+  if (state.phase !== 'number_vote') return state;
+  const s = deepClone(state);
+  s.numberVotes[playerId] = vote;
+  s.log = [...s.log, `${s.players[playerId].name} voted to ${vote === 'keep' ? 'keep' : 're-roll'} the numbers`];
+
+  const totalVotes = Object.keys(s.numberVotes).length;
+  if (totalVotes === s.players.length) {
+    const rerollCount = Object.values(s.numberVotes).filter(v => v === 'reroll').length;
+    const keepCount = totalVotes - rerollCount;
+
+    if (rerollCount > keepCount) {
+      s.log = [...s.log, '🗳️ Majority voted to re-roll numbers! Generating new numbers...'];
+      // Re-roll only the numbers, keep terrain and topology
+      const nonDesertHexes = s.hexes.filter(h => h.terrain !== 'desert');
+      // Standard number distribution based on map size
+      const newHexes = generateHexes(s.mapSize);
+      const newNonDesert = newHexes.filter(h => h.terrain !== 'desert');
+      // Assign new numbers from shuffled distribution
+      const newNumbers = shuffleArray(newNonDesert.map(h => h.number).filter((n): n is number => n !== null));
+      let ni = 0;
+      for (const hex of nonDesertHexes) {
+        hex.number = newNumbers[ni++] ?? hex.number;
+      }
+      s.numberVotes = {};
+    } else {
+      s.log = [...s.log, '🗳️ Majority voted to keep the numbers!'];
+      s.numberVoteComplete = true;
+      s.phase = 'roll';
+      s.currentPlayer = s.turnOrder[0];
+      s.turnNumber = 1;
+      if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
+      s.log = [...s.log, "Let's play!"];
     }
+  }
+  return s;
+}
   }
   return s;
 }
