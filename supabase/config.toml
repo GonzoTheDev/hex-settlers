@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.player-checkin]
 verify_jwt = false
+
+[functions.update-elo]
+verify_jwt = false

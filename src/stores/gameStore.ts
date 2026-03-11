@@ -43,11 +43,15 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/update-elo`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+      },
       body: JSON.stringify({ players, winnerUserId }),
     });
     const result = await res.json();
-    console.log('[Elo] update-elo response:', result);
+    console.log('[Elo] update-elo response:', res.status, result);
   } catch (e) {
     console.warn('[Elo] Elo update failed:', e);
   }
