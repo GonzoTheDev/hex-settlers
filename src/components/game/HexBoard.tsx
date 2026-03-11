@@ -217,7 +217,7 @@ export function HexBoard() {
                 <polygon points={hexPolygonPoints(hex.q, hex.r, size)}
                   fill={TERRAIN_COLORS[hex.terrain]} stroke="#5c4a32" strokeWidth={Math.max(1, 2 * scale)} />
                 <text x={c.x} y={c.y - 10 * scale} textAnchor="middle" fontSize={18 * scale}>{TERRAIN_EMOJI[hex.terrain]}</text>
-                {hex.number && (
+                {hex.number && !(state.hideNumbers && (state.phase === 'setup_settlement' || state.phase === 'setup_road')) && (
                   <>
                     <circle cx={c.x} cy={c.y + 12 * scale} r={14 * scale} fill="#fef3c7" stroke="#92400e" strokeWidth={1.5 * scale} />
                     <text x={c.x} y={c.y + 16 * scale} textAnchor="middle" fontSize={13 * scale} fontWeight="bold"
@@ -226,6 +226,9 @@ export function HexBoard() {
                       {'•'.repeat(PROB_DOTS[hex.number] || 0)}
                     </text>
                   </>
+                )}
+                {hex.number && state.hideNumbers && (state.phase === 'setup_settlement' || state.phase === 'setup_road') && (
+                  <circle cx={c.x} cy={c.y + 12 * scale} r={14 * scale} fill="#a0a0a0" stroke="#666" strokeWidth={1.5 * scale} opacity={0.5} />
                 )}
                 {hex.hasRobber && (
                   <text
