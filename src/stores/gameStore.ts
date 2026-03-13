@@ -829,6 +829,7 @@ interface GameStore {
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       session?.send('state_update', ns);
+      handleFinishedGame(ns);
     },
 
     addPing: (x: number, y: number) => {
