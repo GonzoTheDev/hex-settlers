@@ -741,7 +741,7 @@ interface GameStore {
       set({ mode: 'place_city', validTargets: Engine.getValidCityVertices(state, pid) });
     },
 
-    cancelMode: () => set({ mode: 'none', validTargets: [] }),
+    cancelMode: () => set({ mode: 'none', validTargets: [], pendingPlacement: null }),
 
     buyDevCard: () => {
       const { state, networkMode, session, localPlayerId } = get();
