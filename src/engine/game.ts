@@ -1,4 +1,4 @@
-import { GameState, PlayerState, ResourceType, DevCardType, MapSize, ALL_RESOURCES, TERRAIN_RESOURCE, BUILD_COSTS, PLAYER_COLORS, emptyResources, totalResources, canAfford, subtractResources } from './types';
+import { GameState, PlayerState, ResourceType, DevCardType, MapSize, ALL_RESOURCES, TERRAIN_RESOURCE, BUILD_COSTS, PLAYER_COLORS, emptyResources, totalResources, canAfford, subtractResources, emptyPlayerStats } from './types';
 import type { VertexData } from './types';
 import { generateHexes, buildTopology, hKey, hexSizeForMap } from './board';
 
