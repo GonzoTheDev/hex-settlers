@@ -199,6 +199,23 @@ interface GameStore {
     return deriveMode(state, state.currentPlayer);
   };
 
+  const handleFinishedGame = (state: GameState) => {
+    if (state.phase !== 'finished') return;
+
+    const gsId = get().gameSessionId;
+    const winnerName = state.winner !== undefined && state.winner !== null ? state.players[state.winner]?.name : undefined;
+    if (gsId) {
+      updateGameStatus(gsId, 'finished', { winnerName });
+    }
+
+    const { isRanked, playerAuthIds } = get();
+    console.log('[Elo] Host: Game finished. isRanked:', isRanked, 'winner:', state.winner, 'playerAuthIds:', playerAuthIds);
+    if (isRanked && state.winner !== null && state.winner !== undefined) {
+      get().session?.send('elo_update_info', { playerAuthIds, isRanked });
+      void updateEloAfterGame(state, playerAuthIds);
+    }
+  };
+
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const handleIntent = (intent: any) => {
     const { state } = get();
@@ -271,22 +288,7 @@ interface GameStore {
       const dm = deriveMode(ns, get().localPlayerId);
       set({ state: ns, ...dm });
       get().session?.send('state_update', ns);
-      // Track game finish
-      const gsId = get().gameSessionId;
-      if (ns.phase === 'finished') {
-        const winnerName = ns.winner !== undefined && ns.winner !== null ? ns.players[ns.winner]?.name : undefined;
-        if (gsId) {
-          updateGameStatus(gsId, 'finished', { winnerName });
-        }
-        // Update Elo for ranked games (host triggers it)
-        const { isRanked, playerAuthIds } = get();
-        console.log('[Elo] Host: Game finished. isRanked:', isRanked, 'winner:', ns.winner, 'playerAuthIds:', playerAuthIds);
-        if (isRanked && ns.winner !== null && ns.winner !== undefined) {
-          // Broadcast auth IDs so clients can also see them in logs
-          get().session?.send('elo_update_info', { playerAuthIds, isRanked });
-          updateEloAfterGame(ns, playerAuthIds);
-        }
-      }
+      handleFinishedGame(ns);
     }
   };
 
@@ -827,6 +829,7 @@ interface GameStore {
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       session?.send('state_update', ns);
+      handleFinishedGame(ns);
     },
 
     addPing: (x: number, y: number) => {
