@@ -199,6 +199,23 @@ interface GameStore {
     return deriveMode(state, state.currentPlayer);
   };
 
+  const handleFinishedGame = (state: GameState) => {
+    if (state.phase !== 'finished') return;
+
+    const gsId = get().gameSessionId;
+    const winnerName = state.winner !== undefined && state.winner !== null ? state.players[state.winner]?.name : undefined;
+    if (gsId) {
+      updateGameStatus(gsId, 'finished', { winnerName });
+    }
+
+    const { isRanked, playerAuthIds } = get();
+    console.log('[Elo] Host: Game finished. isRanked:', isRanked, 'winner:', state.winner, 'playerAuthIds:', playerAuthIds);
+    if (isRanked && state.winner !== null && state.winner !== undefined) {
+      get().session?.send('elo_update_info', { playerAuthIds, isRanked });
+      void updateEloAfterGame(state, playerAuthIds);
+    }
+  };
+
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const handleIntent = (intent: any) => {
     const { state } = get();
