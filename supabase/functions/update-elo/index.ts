@@ -90,12 +90,30 @@ Deno.serve(async (req) => {
       })
       .filter(Boolean) as { userId: string; elo: number; placement: number }[];
 
-    if (playerData.length < 2) {
-      return json({ error: "Not enough valid players found" }, 400);
+    console.log('[update-elo] playerData:', JSON.stringify(playerData));
+
+    if (playerData.length < 1) {
+      return json({ error: "No valid players found" }, 400);
+    }
+
+    // If only 1 valid player, do a simple stat update with small Elo change
+    if (playerData.length === 1) {
+      const p = playerData[0];
+      const profile = profiles.find((pr: any) => pr.id === p.userId)!;
+      const isWinner = p.userId === winnerUserId;
+      const eloChange = isWinner ? 8 : -8;
+      const newElo = Math.max(0, profile.elo + eloChange);
+      await supabase.from("profiles").update({
+        elo: newElo,
+        games_played: profile.games_played + 1,
+        games_won: profile.games_won + (isWinner ? 1 : 0),
+        losses: profile.losses + (isWinner ? 0 : 1),
+      }).eq("id", p.userId);
+      console.log('[update-elo] Solo update:', p.userId, profile.elo, '->', newElo);
+      return json({ success: true, eloChanges: { [p.userId]: eloChange } });
     }
 
     const eloChanges = calculatePlacementElo(playerData);
-    console.log('[update-elo] playerData:', JSON.stringify(playerData));
     console.log('[update-elo] eloChanges:', JSON.stringify(eloChanges));
 
     // Update each player's profile
