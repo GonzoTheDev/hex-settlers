@@ -324,7 +324,7 @@ export function HexBoard() {
           {/* Pending vertex placement preview (ghost building) */}
           {isVertexMode && pendingPlacement && state.vertices[pendingPlacement] && (() => {
             const v = state.vertices[pendingPlacement];
-            const pid = networkMode === 'local' ? state.currentPlayer : 0;
+            const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
             const color = state.players[pid]?.color || '#fbbf24';
             const isCity = mode === 'place_city';
             const s = (isCity ? 10 : 7) * scale;
