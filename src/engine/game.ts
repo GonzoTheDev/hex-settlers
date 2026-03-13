@@ -421,6 +421,7 @@ export function buildRoad(state: GameState, playerId: number, ek: string, free =
     s.players[playerId].roadsLeft--;
   }
   s.log = [...s.log, `${s.players[playerId].name} built a road`];
+  if (s.stats[playerId]) s.stats[playerId].roadsBuilt++;
   updateLongestRoad(s);
   checkWinner(s);
   return s;
