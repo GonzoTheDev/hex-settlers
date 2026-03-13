@@ -297,6 +297,12 @@ export function discardHalf(state: GameState, playerId: number, cards: Record<Re
   if (selected !== needed) return state;
 
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, cards);
+  // Track discard stats
+  if (s.stats[playerId]) {
+    for (const r of ALL_RESOURCES) {
+      s.stats[playerId].resourcesDiscarded[r] += (cards[r] || 0);
+    }
+  }
   s.pendingDiscards = s.pendingDiscards.filter(id => id !== playerId);
   s.log = [...s.log, `${s.players[playerId].name} discarded ${needed} cards`];
   if (s.pendingDiscards.length === 0) {
