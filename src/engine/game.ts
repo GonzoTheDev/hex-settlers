@@ -1,4 +1,4 @@
-import { GameState, PlayerState, ResourceType, DevCardType, MapSize, ALL_RESOURCES, TERRAIN_RESOURCE, BUILD_COSTS, PLAYER_COLORS, emptyResources, totalResources, canAfford, subtractResources } from './types';
+import { GameState, PlayerState, ResourceType, DevCardType, MapSize, ALL_RESOURCES, TERRAIN_RESOURCE, BUILD_COSTS, PLAYER_COLORS, emptyResources, totalResources, canAfford, subtractResources, emptyPlayerStats } from './types';
 import type { VertexData } from './types';
 import { generateHexes, buildTopology, hKey, hexSizeForMap } from './board';
 
@@ -54,6 +54,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     hideNumbers,
     numberVotes: {},
     numberVoteComplete: false,
+    stats: playerNames.map(() => emptyPlayerStats()),
   };
 }
 
@@ -230,6 +231,10 @@ export function rollDice(state: GameState): GameState {
   const s = deepClone(state);
   s.dice = [d1, d2];
   s.rolledDoubles = d1 === d2;
+  // Track dice roll stats
+  if (s.stats[s.currentPlayer]) {
+    s.stats[s.currentPlayer].diceRolls.push(roll);
+  }
   s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled ${roll} (${d1}+${d2})${d1 === d2 ? ' — Doubles!' : ''}`];
 
   if (roll === 7) {
@@ -268,6 +273,10 @@ function distributeResources(state: GameState, roll: number) {
       state.players[v.building.player].resources[res] += amt;
       if (!gains[v.building.player]) gains[v.building.player] = {};
       gains[v.building.player][res] = (gains[v.building.player][res] || 0) + amt;
+      // Track stats
+      if (state.stats[v.building.player]) {
+        state.stats[v.building.player].resourcesReceived[res] += amt;
+      }
     }
   }
   if (Object.keys(gains).length === 0) {
@@ -288,6 +297,12 @@ export function discardHalf(state: GameState, playerId: number, cards: Record<Re
   if (selected !== needed) return state;
 
   s.players[playerId].resources = subtractResources(s.players[playerId].resources, cards);
+  // Track discard stats
+  if (s.stats[playerId]) {
+    for (const r of ALL_RESOURCES) {
+      s.stats[playerId].resourcesDiscarded[r] += (cards[r] || 0);
+    }
+  }
   s.pendingDiscards = s.pendingDiscards.filter(id => id !== playerId);
   s.log = [...s.log, `${s.players[playerId].name} discarded ${needed} cards`];
   if (s.pendingDiscards.length === 0) {
@@ -361,6 +376,9 @@ function stealFrom(state: GameState, targetId: number) {
   const stolen = available[Math.floor(Math.random() * available.length)];
   target.resources[stolen]--;
   state.players[state.currentPlayer].resources[stolen]++;
+  // Track steal stats
+  if (state.stats[state.currentPlayer]) state.stats[state.currentPlayer].resourcesStolen++;
+  if (state.stats[targetId]) state.stats[targetId].resourcesStolenFrom++;
   state.log = [...state.log, `${state.players[state.currentPlayer].name} stole from ${target.name}`];
 }
 
@@ -403,6 +421,7 @@ export function buildRoad(state: GameState, playerId: number, ek: string, free =
     s.players[playerId].roadsLeft--;
   }
   s.log = [...s.log, `${s.players[playerId].name} built a road`];
+  if (s.stats[playerId]) s.stats[playerId].roadsBuilt++;
   updateLongestRoad(s);
   checkWinner(s);
   return s;
@@ -417,6 +436,7 @@ export function buildSettlement(state: GameState, playerId: number, vk: string):
   const port = s.vertices[vk].port;
   if (port && !s.players[playerId].ports.includes(port.type)) s.players[playerId].ports.push(port.type);
   s.log = [...s.log, `${s.players[playerId].name} built a settlement`];
+  if (s.stats[playerId]) s.stats[playerId].settlementsBuilt++;
   updateLongestRoad(s);
   checkWinner(s);
   return s;
@@ -430,6 +450,7 @@ export function buildCity(state: GameState, playerId: number, vk: string): GameS
   s.players[playerId].settlementsLeft++;
   s.players[playerId].citiesLeft--;
   s.log = [...s.log, `${s.players[playerId].name} upgraded to a city`];
+  if (s.stats[playerId]) s.stats[playerId].citiesBuilt++;
   checkWinner(s);
   return s;
 }
@@ -446,6 +467,7 @@ export function buyDevCard(state: GameState, playerId: number): GameState {
   s.players[playerId].devCards.push(card);
   s.players[playerId].devCardsBoughtThisTurn.push(card);
   s.log = [...s.log, `${s.players[playerId].name} bought a development card`];
+  if (s.stats[playerId]) s.stats[playerId].devCardsBought++;
   checkWinner(s);
   return s;
 }
@@ -470,6 +492,7 @@ export function playKnight(state: GameState, playerId: number): GameState {
   s.players[playerId].devCardPlayedThisTurn = true;
   s.phase = 'robber_move';
   s.log = [...s.log, `${s.players[playerId].name} played a Knight`];
+  if (s.stats[playerId]) s.stats[playerId].knightsPlayed++;
   updateLargestArmy(s);
   checkWinner(s);
   return s;
@@ -514,6 +537,7 @@ export function playMonopoly(state: GameState, playerId: number, resource: Resou
     p.resources[resource] = 0;
   }
   s.players[playerId].resources[resource] += total;
+  if (s.stats[playerId]) s.stats[playerId].monopolyGains += total;
   s.log = [...s.log, `${s.players[playerId].name} played Monopoly on ${resource} (took ${total})`];
   return s;
 }
@@ -529,6 +553,8 @@ export function bankTrade(state: GameState, playerId: number, give: ResourceType
   const s = deepClone(state);
   s.players[playerId].resources[give] -= ratio;
   s.players[playerId].resources[get]++;
+  // Track trade stats
+  if (s.stats[playerId]) s.stats[playerId].resourcesTraded[give] += ratio;
   s.log = [...s.log, `${s.players[playerId].name} traded ${ratio} ${give} for 1 ${get}`];
   return s;
 }
@@ -545,6 +571,13 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
     s.players[fromId].resources[r] += (want[r] || 0);
     s.players[toId].resources[r] += (offer[r] || 0);
     s.players[toId].resources[r] -= (want[r] || 0);
+  }
+  // Track trade stats
+  if (s.stats[fromId]) {
+    for (const r of ALL_RESOURCES) s.stats[fromId].resourcesTraded[r] += (offer[r] || 0);
+  }
+  if (s.stats[toId]) {
+    for (const r of ALL_RESOURCES) s.stats[toId].resourcesTraded[r] += (want[r] || 0);
   }
   s.log = [...s.log, `${s.players[fromId].name} traded with ${s.players[toId].name}`];
   return s;

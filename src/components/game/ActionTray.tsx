@@ -8,6 +8,7 @@ import { DevCardDialog } from './DevCardDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { TradeOfferBanner } from './TradeOfferBanner';
 import { TurnTimer } from './TurnTimer';
+import { GameStatsDialog } from './GameStatsDialog';
 import { playBell, playDiceRoll, playBuild, playWin } from '@/lib/sounds';
 
 const RES_ICON: Record<string, string> = { wood: '🌲', wheat: '🌾', sheep: '🐑', brick: '🧱', ore: '⛏️' };
@@ -63,6 +64,12 @@ export function ActionTray() {
           {state.phase === 'finished' && `🎉 ${state.players[state.winner!]?.name} wins!`}
         </div>
       </div>
+
+      {state.phase === 'finished' && (
+        <div className="flex justify-center">
+          <GameStatsDialog />
+        </div>
+      )}
 
       <TurnTimer />
 
