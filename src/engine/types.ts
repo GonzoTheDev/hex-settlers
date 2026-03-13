@@ -62,6 +62,38 @@ export interface PlayerState {
   resigned: boolean;
 }
 
+export interface PlayerStats {
+  resourcesReceived: Record<ResourceType, number>;
+  resourcesDiscarded: Record<ResourceType, number>;
+  resourcesTraded: Record<ResourceType, number>; // given away in trades
+  resourcesStolen: number; // times stolen from others
+  resourcesStolenFrom: number; // times stolen from this player
+  diceRolls: number[]; // each roll total
+  roadsBuilt: number;
+  settlementsBuilt: number;
+  citiesBuilt: number;
+  devCardsBought: number;
+  knightsPlayed: number;
+  monopolyGains: number;
+}
+
+export function emptyPlayerStats(): PlayerStats {
+  return {
+    resourcesReceived: emptyResources(),
+    resourcesDiscarded: emptyResources(),
+    resourcesTraded: emptyResources(),
+    resourcesStolen: 0,
+    resourcesStolenFrom: 0,
+    diceRolls: [],
+    roadsBuilt: 0,
+    settlementsBuilt: 0,
+    citiesBuilt: 0,
+    devCardsBought: 0,
+    knightsPlayed: 0,
+    monopolyGains: 0,
+  };
+}
+
 export interface GameState {
   hexes: HexTile[];
   vertices: Record<string, VertexData>;
@@ -94,6 +126,7 @@ export interface GameState {
   hideNumbers: boolean;
   numberVotes: Record<number, 'keep' | 'reroll'>;
   numberVoteComplete: boolean;
+  stats: PlayerStats[];
 }
 
 export function emptyResources(): Record<ResourceType, number> {
