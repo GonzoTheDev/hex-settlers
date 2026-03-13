@@ -182,6 +182,16 @@ export default function Admin() {
     }
   };
 
+  const handleFinishGame = async (gameId: string) => {
+    try {
+      await apiCall('finish_game', 'POST', { game_id: gameId });
+      toast.success('Game marked as finished');
+      fetchData();
+    } catch {
+      toast.error('Failed to finish game');
+    }
+  };
+
   if (!password) return <AdminLogin onLogin={handleLogin} />;
 
   const activeGames = games.filter(g => g.status === 'lobby' || g.status === 'playing');
@@ -245,6 +255,7 @@ export default function Admin() {
                   onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
                   onSpectate={() => handleSpectate(g.room_code)}
                   onBlockIp={(ip) => { setBlockIp(ip); setActiveTab('ips'); }}
+                  onFinish={() => handleFinishGame(g.id)}
                 />
               ))}
             </section>
@@ -425,10 +436,11 @@ function StatCard({ label, value, emoji }: { label: string; value: number; emoji
   );
 }
 
-function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp }: {
+function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish }: {
   game: GameSession; expanded: boolean; onToggle: () => void;
   onSpectate?: () => void;
   onBlockIp: (ip: string) => void;
+  onFinish?: () => void;
 }) {
   const statusColors: Record<string, string> = {
     lobby: 'bg-accent/20 text-accent-foreground',
@@ -460,6 +472,9 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp }: {
           <div className="flex gap-2 mb-3">
             {onSpectate && (game.status === 'playing' || game.status === 'lobby') && (
               <Button size="sm" variant="outline" onClick={onSpectate}>👁️ Spectate</Button>
+            )}
+            {onFinish && game.status !== 'finished' && (
+              <Button size="sm" variant="destructive" onClick={onFinish}>✅ Mark Finished</Button>
             )}
           </div>
           <table className="w-full text-sm">
