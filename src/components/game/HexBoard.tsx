@@ -2,6 +2,7 @@ import React, { useCallback, useState, useRef } from 'react';
 import { useGameStore } from '@/stores/gameStore';
 import { hexCenter, hexPolygonPoints } from '@/engine/board';
 import { playBuild } from '@/lib/sounds';
+import { Check, X } from 'lucide-react';
 
 const TERRAIN_COLORS: Record<string, string> = {
   forest: '#2d6a30', fields: '#dbb340', pasture: '#7ec850',
