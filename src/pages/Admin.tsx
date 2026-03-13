@@ -426,10 +426,11 @@ function StatCard({ label, value, emoji }: { label: string; value: number; emoji
   );
 }
 
-function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp }: {
+function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish }: {
   game: GameSession; expanded: boolean; onToggle: () => void;
   onSpectate?: () => void;
   onBlockIp: (ip: string) => void;
+  onFinish?: () => void;
 }) {
   const statusColors: Record<string, string> = {
     lobby: 'bg-accent/20 text-accent-foreground',
