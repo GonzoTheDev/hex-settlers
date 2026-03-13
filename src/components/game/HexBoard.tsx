@@ -299,12 +299,13 @@ export function HexBoard() {
           {isEdgeMode && validTargets.map(ek => {
             const edge = state.edges[ek];
             if (!edge) return null;
+            const isPending = pendingPlacement === ek;
             return (
               <line key={`et-${ek}`}
                 x1={state.vertices[edge.v1].x} y1={state.vertices[edge.v1].y}
                 x2={state.vertices[edge.v2].x} y2={state.vertices[edge.v2].y}
-                stroke="#fbbf24" strokeWidth={5 * scale} strokeLinecap="round" opacity={0.5}
-                className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onEdgeClick(ek); }} />
+                stroke={isPending ? '#22c55e' : '#fbbf24'} strokeWidth={(isPending ? 7 : 5) * scale} strokeLinecap="round" opacity={isPending ? 0.9 : 0.5}
+                className="cursor-pointer hover:opacity-100" onClick={() => onEdgeClick(ek)} />
             );
           })}
 
@@ -319,16 +320,81 @@ export function HexBoard() {
             );
           })}
 
+          {/* Pending vertex placement preview (ghost building) */}
+          {isVertexMode && pendingPlacement && state.vertices[pendingPlacement] && (() => {
+            const v = state.vertices[pendingPlacement];
+            const pid = networkMode === 'local' ? state.currentPlayer : 0;
+            const color = state.players[pid]?.color || '#fbbf24';
+            const isCity = mode === 'place_city';
+            const s = (isCity ? 10 : 7) * scale;
+            return (
+              <rect x={v.x - s} y={v.y - s} width={s * 2} height={s * 2}
+                fill={color} stroke="#22c55e"
+                strokeWidth={2.5 * scale} rx={(isCity ? 3 : 2) * scale} opacity={0.7}>
+                <animate attributeName="opacity" values="0.5;0.9;0.5" dur="1.5s" repeatCount="indefinite" />
+              </rect>
+            );
+          })()}
+
+          {/* Pending edge placement preview (ghost road) */}
+          {isEdgeMode && pendingPlacement && state.edges[pendingPlacement] && (() => {
+            const edge = state.edges[pendingPlacement];
+            const pid = networkMode === 'local' ? state.currentPlayer : 0;
+            const color = state.players[pid]?.color || '#fbbf24';
+            return (
+              <line
+                x1={state.vertices[edge.v1].x} y1={state.vertices[edge.v1].y}
+                x2={state.vertices[edge.v2].x} y2={state.vertices[edge.v2].y}
+                stroke={color} strokeWidth={5 * scale} strokeLinecap="round" opacity={0.7}
+                style={{ pointerEvents: 'none' }}>
+                <animate attributeName="opacity" values="0.5;0.9;0.5" dur="1.5s" repeatCount="indefinite" />
+              </line>
+            );
+          })()}
+
           {/* Valid vertex targets */}
           {isVertexMode && validTargets.map(vk => {
             const v = state.vertices[vk];
             if (!v) return null;
+            const isPending = pendingPlacement === vk;
             return (
-              <circle key={`vt-${vk}`} cx={v.x} cy={v.y} r={8 * scale}
-                fill="#fbbf24" stroke="#92400e" strokeWidth={1.5 * scale} opacity={0.6}
-                className="cursor-pointer hover:opacity-100" onClick={() => { playBuild(); onVertexClick(vk); }} />
+              <circle key={`vt-${vk}`} cx={v.x} cy={v.y} r={(isPending ? 10 : 8) * scale}
+                fill={isPending ? '#22c55e' : '#fbbf24'} stroke={isPending ? '#166534' : '#92400e'} strokeWidth={1.5 * scale} opacity={isPending ? 0.9 : 0.6}
+                className="cursor-pointer hover:opacity-100" onClick={() => onVertexClick(vk)} />
             );
           })}
+
+          {/* Confirm/Cancel buttons near pending placement */}
+          {pendingPlacement && (isVertexMode || isEdgeMode) && (() => {
+            let cx = 0, cy = 0;
+            if (isVertexMode && state.vertices[pendingPlacement]) {
+              cx = state.vertices[pendingPlacement].x;
+              cy = state.vertices[pendingPlacement].y;
+            } else if (isEdgeMode && state.edges[pendingPlacement]) {
+              const edge = state.edges[pendingPlacement];
+              cx = (state.vertices[edge.v1].x + state.vertices[edge.v2].x) / 2;
+              cy = (state.vertices[edge.v1].y + state.vertices[edge.v2].y) / 2;
+            } else {
+              return null;
+            }
+            const btnSize = 14 * scale;
+            const btnGap = 18 * scale;
+            const yOff = 22 * scale;
+            return (
+              <g style={{ pointerEvents: 'all' }}>
+                {/* Confirm */}
+                <g className="cursor-pointer" onClick={(e) => { e.stopPropagation(); playBuild(); confirmPlacement(); }}>
+                  <circle cx={cx - btnGap / 2} cy={cy + yOff} r={btnSize} fill="#22c55e" stroke="#166534" strokeWidth={1.5 * scale} />
+                  <text x={cx - btnGap / 2} y={cy + yOff + 5 * scale} textAnchor="middle" fontSize={14 * scale} fill="white" style={{ pointerEvents: 'none' }}>✓</text>
+                </g>
+                {/* Cancel */}
+                <g className="cursor-pointer" onClick={(e) => { e.stopPropagation(); cancelMode(); }}>
+                  <circle cx={cx + btnGap / 2} cy={cy + yOff} r={btnSize} fill="#ef4444" stroke="#991b1b" strokeWidth={1.5 * scale} />
+                  <text x={cx + btnGap / 2} y={cy + yOff + 5 * scale} textAnchor="middle" fontSize={14 * scale} fill="white" style={{ pointerEvents: 'none' }}>✗</text>
+                </g>
+              </g>
+            );
+          })()}
 
           {/* Ghost robber during drag */}
           {robberDrag && (
