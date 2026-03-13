@@ -450,6 +450,7 @@ export function buildCity(state: GameState, playerId: number, vk: string): GameS
   s.players[playerId].settlementsLeft++;
   s.players[playerId].citiesLeft--;
   s.log = [...s.log, `${s.players[playerId].name} upgraded to a city`];
+  if (s.stats[playerId]) s.stats[playerId].citiesBuilt++;
   checkWinner(s);
   return s;
 }
