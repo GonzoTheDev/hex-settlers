@@ -340,7 +340,7 @@ export function HexBoard() {
           {/* Pending edge placement preview (ghost road) */}
           {isEdgeMode && pendingPlacement && state.edges[pendingPlacement] && (() => {
             const edge = state.edges[pendingPlacement];
-            const pid = networkMode === 'local' ? state.currentPlayer : 0;
+            const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
             const color = state.players[pid]?.color || '#fbbf24';
             return (
               <line
