@@ -182,6 +182,16 @@ export default function Admin() {
     }
   };
 
+  const handleFinishGame = async (gameId: string) => {
+    try {
+      await apiCall('finish_game', 'POST', { game_id: gameId });
+      toast.success('Game marked as finished');
+      fetchData();
+    } catch {
+      toast.error('Failed to finish game');
+    }
+  };
+
   if (!password) return <AdminLogin onLogin={handleLogin} />;
 
   const activeGames = games.filter(g => g.status === 'lobby' || g.status === 'playing');
