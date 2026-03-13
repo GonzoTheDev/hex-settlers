@@ -463,6 +463,9 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish }:
             {onSpectate && (game.status === 'playing' || game.status === 'lobby') && (
               <Button size="sm" variant="outline" onClick={onSpectate}>👁️ Spectate</Button>
             )}
+            {onFinish && game.status !== 'finished' && (
+              <Button size="sm" variant="destructive" onClick={onFinish}>✅ Mark Finished</Button>
+            )}
           </div>
           <table className="w-full text-sm">
             <thead>
