@@ -109,6 +109,7 @@ interface GameStore {
   state: GameState | null;
   mode: Mode;
   validTargets: string[];
+  pendingPlacement: string | null;
   networkMode: 'local' | 'host' | 'client';
   session: GameSession | null;
   localPlayerId: number;
@@ -125,6 +126,7 @@ interface GameStore {
   isSpectator: boolean;
   isRanked: boolean;
   playerAuthIds: Record<number, string>;
+  hideNumbers: boolean;
   setIsRanked: (ranked: boolean) => void;
   setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
@@ -139,6 +141,7 @@ interface GameStore {
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
   onHexClick: (key: string, fromHexKey?: string) => void;
+  confirmPlacement: () => void;
   claimDesertReward: (resource: ResourceType) => void;
   rollDice: () => void;
   endTurn: () => void;
@@ -158,7 +161,6 @@ interface GameStore {
   voteMap: (vote: 'keep' | 'reroll') => void;
   voteNumbers: (vote: 'keep' | 'reroll') => void;
   setHideNumbers: (hide: boolean) => void;
-  hideNumbers: boolean;
   addPing: (x: number, y: number) => void;
   spectateRoom: (code: string) => Promise<void>;
 }
@@ -426,6 +428,7 @@ interface GameStore {
 
   return {
     state: null, mode: 'none' as Mode, validTargets: [] as string[],
+    pendingPlacement: null as string | null,
     networkMode: 'local' as const, session: null, localPlayerId: 0,
     roomCode: null, lobbyPlayers: [] as LobbyPlayer[], clientId: null,
     tradeOffer: null, turnTimerSeconds: null as number | null,
@@ -438,6 +441,8 @@ interface GameStore {
     isRanked: false,
     playerAuthIds: {} as Record<number, string>,
     hideNumbers: false,
+
+
     setIsRanked: (ranked) => set({ isRanked: ranked }),
     setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
@@ -533,7 +538,7 @@ interface GameStore {
 
     leaveRoom: () => {
       get().session?.disconnect();
-      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {} });
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {} });
     },
 
     voteMap: (vote) => {
@@ -572,67 +577,81 @@ interface GameStore {
       broadcast();
     },
     onVertexClick: (key) => {
-      const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
+      const { state, mode, validTargets } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
-
-      if (networkMode === 'client') {
-        const action = mode === 'setup_settlement' ? 'placeSetupSettlement' : mode === 'place_settlement' ? 'buildSettlement' : 'buildCity';
-        session?.send('intent', { action, key, playerId: localPlayerId });
-        set({ mode: 'none', validTargets: [] });
-        return;
-      }
-
-      if (mode === 'setup_settlement') {
-        const ns = Engine.placeSetupSettlement(state, key);
-        const dm = networkMode === 'local'
-          ? { mode: 'setup_road' as Mode, validTargets: Engine.getValidSetupEdges(ns, key) }
-          : deriveMode(ns, localPlayerId);
-        // For local, we need setup_road targets regardless of currentPlayer
-        if (networkMode === 'local' && ns.phase === 'setup_road') {
-          set({ state: ns, mode: 'setup_road', validTargets: Engine.getValidSetupEdges(ns, key) });
-        } else {
-          set({ state: ns, ...dm });
-        }
-        broadcast();
-      } else if (mode === 'place_settlement') {
-        set({ state: Engine.buildSettlement(state, state.currentPlayer, key), mode: 'none', validTargets: [] });
-        broadcast();
-      } else if (mode === 'place_city') {
-        set({ state: Engine.buildCity(state, state.currentPlayer, key), mode: 'none', validTargets: [] });
-        broadcast();
-      }
+      // Just set as pending — user must confirm
+      set({ pendingPlacement: key });
     },
 
     onEdgeClick: (key) => {
-      const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
+      const { state, mode, validTargets } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
+      // Just set as pending — user must confirm
+      set({ pendingPlacement: key });
+    },
 
-      if (networkMode === 'client') {
-        const action = mode === 'setup_road' ? 'placeSetupRoad' : 'buildRoad';
-        session?.send('intent', { action, key, playerId: localPlayerId, free: mode === 'road_building' });
-        set({ mode: 'none', validTargets: [] });
+    confirmPlacement: () => {
+      const { state, mode, pendingPlacement, networkMode, session, localPlayerId } = get();
+      if (!state || !pendingPlacement) return;
+      const key = pendingPlacement;
+
+      // --- Vertex placements ---
+      if (['setup_settlement', 'place_settlement', 'place_city'].includes(mode)) {
+        if (networkMode === 'client') {
+          const action = mode === 'setup_settlement' ? 'placeSetupSettlement' : mode === 'place_settlement' ? 'buildSettlement' : 'buildCity';
+          session?.send('intent', { action, key, playerId: localPlayerId });
+          set({ mode: 'none', validTargets: [], pendingPlacement: null });
+          return;
+        }
+
+        if (mode === 'setup_settlement') {
+          const ns = Engine.placeSetupSettlement(state, key);
+          if (networkMode === 'local' && ns.phase === 'setup_road') {
+            set({ state: ns, mode: 'setup_road', validTargets: Engine.getValidSetupEdges(ns, key), pendingPlacement: null });
+          } else {
+            const dm = deriveMode(ns, localPlayerId);
+            set({ state: ns, ...dm, pendingPlacement: null });
+          }
+          broadcast();
+        } else if (mode === 'place_settlement') {
+          set({ state: Engine.buildSettlement(state, state.currentPlayer, key), mode: 'none', validTargets: [], pendingPlacement: null });
+          broadcast();
+        } else if (mode === 'place_city') {
+          set({ state: Engine.buildCity(state, state.currentPlayer, key), mode: 'none', validTargets: [], pendingPlacement: null });
+          broadcast();
+        }
         return;
       }
 
-      if (mode === 'setup_road') {
-        const ns = Engine.placeSetupRoad(state, key);
-        if (networkMode === 'local') {
-          const dm = deriveModeForLocal(ns);
-          set({ state: ns, ...dm });
-        } else {
-          const dm = deriveMode(ns, localPlayerId);
-          set({ state: ns, ...dm });
+      // --- Edge placements ---
+      if (['setup_road', 'place_road', 'road_building'].includes(mode)) {
+        if (networkMode === 'client') {
+          const action = mode === 'setup_road' ? 'placeSetupRoad' : 'buildRoad';
+          session?.send('intent', { action, key, playerId: localPlayerId, free: mode === 'road_building' });
+          set({ mode: 'none', validTargets: [], pendingPlacement: null });
+          return;
         }
-        broadcast();
-      } else if (mode === 'place_road' || mode === 'road_building') {
-        const free = mode === 'road_building';
-        const ns = Engine.buildRoad(state, state.currentPlayer, key, free);
-        if (ns.roadBuildingLeft > 0) {
-          set({ state: ns, mode: 'road_building', validTargets: Engine.getValidRoadEdges(ns, ns.currentPlayer) });
-        } else {
-          set({ state: ns, mode: 'none', validTargets: [] });
+
+        if (mode === 'setup_road') {
+          const ns = Engine.placeSetupRoad(state, key);
+          if (networkMode === 'local') {
+            const dm = deriveModeForLocal(ns);
+            set({ state: ns, ...dm, pendingPlacement: null });
+          } else {
+            const dm = deriveMode(ns, localPlayerId);
+            set({ state: ns, ...dm, pendingPlacement: null });
+          }
+          broadcast();
+        } else if (mode === 'place_road' || mode === 'road_building') {
+          const free = mode === 'road_building';
+          const ns = Engine.buildRoad(state, state.currentPlayer, key, free);
+          if (ns.roadBuildingLeft > 0) {
+            set({ state: ns, mode: 'road_building', validTargets: Engine.getValidRoadEdges(ns, ns.currentPlayer), pendingPlacement: null });
+          } else {
+            set({ state: ns, mode: 'none', validTargets: [], pendingPlacement: null });
+          }
+          broadcast();
         }
-        broadcast();
       }
     },
 
@@ -722,7 +741,7 @@ interface GameStore {
       set({ mode: 'place_city', validTargets: Engine.getValidCityVertices(state, pid) });
     },
 
-    cancelMode: () => set({ mode: 'none', validTargets: [] }),
+    cancelMode: () => set({ mode: 'none', validTargets: [], pendingPlacement: null }),
 
     buyDevCard: () => {
       const { state, networkMode, session, localPlayerId } = get();
