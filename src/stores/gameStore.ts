@@ -109,6 +109,7 @@ interface GameStore {
   state: GameState | null;
   mode: Mode;
   validTargets: string[];
+  pendingPlacement: string | null;
   networkMode: 'local' | 'host' | 'client';
   session: GameSession | null;
   localPlayerId: number;
@@ -125,6 +126,7 @@ interface GameStore {
   isSpectator: boolean;
   isRanked: boolean;
   playerAuthIds: Record<number, string>;
+  hideNumbers: boolean;
   setIsRanked: (ranked: boolean) => void;
   setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
@@ -139,6 +141,7 @@ interface GameStore {
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
   onHexClick: (key: string, fromHexKey?: string) => void;
+  confirmPlacement: () => void;
   claimDesertReward: (resource: ResourceType) => void;
   rollDice: () => void;
   endTurn: () => void;
@@ -158,7 +161,6 @@ interface GameStore {
   voteMap: (vote: 'keep' | 'reroll') => void;
   voteNumbers: (vote: 'keep' | 'reroll') => void;
   setHideNumbers: (hide: boolean) => void;
-  hideNumbers: boolean;
   addPing: (x: number, y: number) => void;
   spectateRoom: (code: string) => Promise<void>;
 }
