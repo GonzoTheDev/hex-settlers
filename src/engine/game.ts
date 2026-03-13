@@ -231,6 +231,10 @@ export function rollDice(state: GameState): GameState {
   const s = deepClone(state);
   s.dice = [d1, d2];
   s.rolledDoubles = d1 === d2;
+  // Track dice roll stats
+  if (s.stats[s.currentPlayer]) {
+    s.stats[s.currentPlayer].diceRolls.push(roll);
+  }
   s.log = [...s.log, `${s.players[s.currentPlayer].name} rolled ${roll} (${d1}+${d2})${d1 === d2 ? ' — Doubles!' : ''}`];
 
   if (roll === 7) {
