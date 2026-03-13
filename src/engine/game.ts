@@ -571,6 +571,13 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
     s.players[toId].resources[r] += (offer[r] || 0);
     s.players[toId].resources[r] -= (want[r] || 0);
   }
+  // Track trade stats
+  if (s.stats[fromId]) {
+    for (const r of ALL_RESOURCES) s.stats[fromId].resourcesTraded[r] += (offer[r] || 0);
+  }
+  if (s.stats[toId]) {
+    for (const r of ALL_RESOURCES) s.stats[toId].resourcesTraded[r] += (want[r] || 0);
+  }
   s.log = [...s.log, `${s.players[fromId].name} traded with ${s.players[toId].name}`];
   return s;
 }
