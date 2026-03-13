@@ -9,6 +9,7 @@ import Lobby from "./pages/Lobby";
 import Game from "./pages/Game";
 import Admin from "./pages/Admin";
 import Auth from "./pages/Auth";
+import ResetPassword from "./pages/ResetPassword";
 import Profile from "./pages/Profile";
 import Leaderboard from "./pages/Leaderboard";
 import Friends from "./pages/Friends";
@@ -29,6 +30,7 @@ const App = () => (
             <Route path="/game" element={<Game />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
             <Route path="/friends" element={<Friends />} />

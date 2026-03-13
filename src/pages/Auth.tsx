@@ -103,6 +103,26 @@ const Auth = () => {
               <Button onClick={handleSignIn} className="w-full" size="lg" disabled={loading}>
                 {loading ? 'Signing in…' : 'Sign In'}
               </Button>
+              <Button
+                variant="link"
+                className="w-full text-muted-foreground"
+                onClick={async () => {
+                  if (!email) {
+                    toast.error('Please enter your email address first');
+                    return;
+                  }
+                  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                    redirectTo: `${window.location.origin}/reset-password`,
+                  });
+                  if (error) {
+                    toast.error(error.message);
+                  } else {
+                    toast.success('Password reset email sent! Check your inbox.');
+                  }
+                }}
+              >
+                Forgot password?
+              </Button>
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
                   <span className="w-full border-t border-border" />
