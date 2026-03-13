@@ -492,6 +492,7 @@ export function playKnight(state: GameState, playerId: number): GameState {
   s.players[playerId].devCardPlayedThisTurn = true;
   s.phase = 'robber_move';
   s.log = [...s.log, `${s.players[playerId].name} played a Knight`];
+  if (s.stats[playerId]) s.stats[playerId].knightsPlayed++;
   updateLargestArmy(s);
   checkWinner(s);
   return s;
