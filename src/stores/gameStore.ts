@@ -428,6 +428,7 @@ interface GameStore {
 
   return {
     state: null, mode: 'none' as Mode, validTargets: [] as string[],
+    pendingPlacement: null as string | null,
     networkMode: 'local' as const, session: null, localPlayerId: 0,
     roomCode: null, lobbyPlayers: [] as LobbyPlayer[], clientId: null,
     tradeOffer: null, turnTimerSeconds: null as number | null,
@@ -437,6 +438,9 @@ interface GameStore {
     pings: [] as Ping[],
     gameSessionId: null as string | null,
     isSpectator: false,
+    isRanked: false,
+    playerAuthIds: {} as Record<number, string>,
+    hideNumbers: false,
     isRanked: false,
     playerAuthIds: {} as Record<number, string>,
     hideNumbers: false,
