@@ -269,6 +269,10 @@ function distributeResources(state: GameState, roll: number) {
       state.players[v.building.player].resources[res] += amt;
       if (!gains[v.building.player]) gains[v.building.player] = {};
       gains[v.building.player][res] = (gains[v.building.player][res] || 0) + amt;
+      // Track stats
+      if (state.stats[v.building.player]) {
+        state.stats[v.building.player].resourcesReceived[res] += amt;
+      }
     }
   }
   if (Object.keys(gains).length === 0) {
