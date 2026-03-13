@@ -436,6 +436,7 @@ export function buildSettlement(state: GameState, playerId: number, vk: string):
   const port = s.vertices[vk].port;
   if (port && !s.players[playerId].ports.includes(port.type)) s.players[playerId].ports.push(port.type);
   s.log = [...s.log, `${s.players[playerId].name} built a settlement`];
+  if (s.stats[playerId]) s.stats[playerId].settlementsBuilt++;
   updateLongestRoad(s);
   checkWinner(s);
   return s;
