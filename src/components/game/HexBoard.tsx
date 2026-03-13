@@ -28,7 +28,7 @@ export function HexBoard() {
   const networkMode = useGameStore(s => s.networkMode);
   const pendingPlacement = useGameStore(s => s.pendingPlacement);
   const confirmPlacement = useGameStore(s => s.confirmPlacement);
-  const cancelMode = useGameStore(s => s.cancelMode);
+  const localPlayerId = useGameStore(s => s.localPlayerId);
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
