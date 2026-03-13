@@ -38,6 +38,77 @@ Deno.serve(async (req) => {
       })
     }
 
+    if (action === 'list_users') {
+      // Get all auth users via admin API
+      const { data: authData, error: authError } = await supabase.auth.admin.listUsers({ perPage: 1000 })
+      if (authError) return json({ error: authError.message }, 500)
+
+      // Get all profiles
+      const { data: profiles } = await supabase.from('profiles').select('*')
+      const profileMap = new Map((profiles ?? []).map(p => [p.id, p]))
+
+      // Get banned user IDs
+      const { data: bannedRows } = await supabase.from('banned_users').select('user_id')
+      const bannedSet = new Set((bannedRows ?? []).map(b => b.user_id))
+
+      const users = (authData?.users ?? []).map(u => {
+        const profile = profileMap.get(u.id)
+        const isGoogle = u.app_metadata?.providers?.includes('google') || u.app_metadata?.provider === 'google'
+        const lastSignIn = u.last_sign_in_at
+        // Try to get IP from last sign-in identities or confirmed_at metadata
+        return {
+          id: u.id,
+          email: u.email ?? '',
+          username: profile?.username ?? u.user_metadata?.username ?? u.user_metadata?.full_name ?? '—',
+          avatar_url: profile?.avatar_url ?? null,
+          elo: profile?.elo ?? 1000,
+          games_played: profile?.games_played ?? 0,
+          games_won: profile?.games_won ?? 0,
+          is_google: !!isGoogle,
+          last_sign_in: lastSignIn ?? null,
+          created_at: u.created_at,
+          is_banned: bannedSet.has(u.id),
+        }
+      })
+
+      return json({ users })
+    }
+
+    if (action === 'send_password_reset' && req.method === 'POST') {
+      const { email } = await req.json()
+      if (!email) return json({ error: 'Email required' }, 400)
+      // Use the admin client to generate the recovery link
+      const { error } = await supabase.auth.admin.generateLink({
+        type: 'recovery',
+        email,
+      })
+      if (error) return json({ error: error.message }, 500)
+      return json({ success: true })
+    }
+
+    if (action === 'ban_user' && req.method === 'POST') {
+      const { user_id, reason } = await req.json()
+      if (!user_id) return json({ error: 'user_id required' }, 400)
+      // Insert into banned_users table
+      const { error } = await supabase.from('banned_users').upsert(
+        { user_id, reason: reason || null },
+        { onConflict: 'user_id' }
+      )
+      if (error) return json({ error: error.message }, 500)
+      // Also ban in auth (disable the user)
+      await supabase.auth.admin.updateUserById(user_id, { ban_duration: '876000h' })
+      return json({ success: true })
+    }
+
+    if (action === 'unban_user' && req.method === 'POST') {
+      const { user_id } = await req.json()
+      if (!user_id) return json({ error: 'user_id required' }, 400)
+      await supabase.from('banned_users').delete().eq('user_id', user_id)
+      // Remove ban in auth
+      await supabase.auth.admin.updateUserById(user_id, { ban_duration: 'none' })
+      return json({ success: true })
+    }
+
     if (action === 'block_ip' && req.method === 'POST') {
       const { ip_address, reason } = await req.json()
       if (!ip_address) return json({ error: 'IP required' }, 400)
@@ -56,7 +127,6 @@ Deno.serve(async (req) => {
     if (action === 'spectate') {
       const roomCode = url.searchParams.get('room_code')
       if (!roomCode) return json({ error: 'room_code required' }, 400)
-      // Return the room code - client will connect as a silent spectator
       return json({ room_code: roomCode })
     }
 
