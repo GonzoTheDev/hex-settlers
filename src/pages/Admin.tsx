@@ -245,6 +245,7 @@ export default function Admin() {
                   onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
                   onSpectate={() => handleSpectate(g.room_code)}
                   onBlockIp={(ip) => { setBlockIp(ip); setActiveTab('ips'); }}
+                  onFinish={() => handleFinishGame(g.id)}
                 />
               ))}
             </section>
