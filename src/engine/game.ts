@@ -552,6 +552,8 @@ export function bankTrade(state: GameState, playerId: number, give: ResourceType
   const s = deepClone(state);
   s.players[playerId].resources[give] -= ratio;
   s.players[playerId].resources[get]++;
+  // Track trade stats
+  if (s.stats[playerId]) s.stats[playerId].resourcesTraded[give] += ratio;
   s.log = [...s.log, `${s.players[playerId].name} traded ${ratio} ${give} for 1 ${get}`];
   return s;
 }
