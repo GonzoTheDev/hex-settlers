@@ -124,6 +124,14 @@ Deno.serve(async (req) => {
       return json({ success: true })
     }
 
+    if (action === 'finish_game' && req.method === 'POST') {
+      const { game_id } = await req.json()
+      if (!game_id) return json({ error: 'game_id required' }, 400)
+      const { error } = await supabase.from('game_sessions').update({ status: 'finished', ended_at: new Date().toISOString() }).eq('id', game_id)
+      if (error) return json({ error: error.message }, 500)
+      return json({ success: true })
+    }
+
     if (action === 'spectate') {
       const roomCode = url.searchParams.get('room_code')
       if (!roomCode) return json({ error: 'room_code required' }, 400)
