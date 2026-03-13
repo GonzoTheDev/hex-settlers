@@ -467,6 +467,7 @@ export function buyDevCard(state: GameState, playerId: number): GameState {
   s.players[playerId].devCards.push(card);
   s.players[playerId].devCardsBoughtThisTurn.push(card);
   s.log = [...s.log, `${s.players[playerId].name} bought a development card`];
+  if (s.stats[playerId]) s.stats[playerId].devCardsBought++;
   checkWinner(s);
   return s;
 }
