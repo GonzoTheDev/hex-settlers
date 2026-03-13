@@ -38,6 +38,20 @@ interface BlockedIP {
   blocked_at: string;
 }
 
+interface AdminUser {
+  id: string;
+  email: string;
+  username: string;
+  avatar_url: string | null;
+  elo: number;
+  games_played: number;
+  games_won: number;
+  is_google: boolean;
+  last_sign_in: string | null;
+  created_at: string;
+  is_banned: boolean;
+}
+
 function AdminLogin({ onLogin }: { onLogin: (pw: string) => void }) {
   const [pw, setPw] = useState('');
   return (
@@ -56,39 +70,58 @@ export default function Admin() {
   const [password, setPassword] = useState<string | null>(() => sessionStorage.getItem('admin_pw'));
   const [games, setGames] = useState<GameSession[]>([]);
   const [blocked, setBlocked] = useState<BlockedIP[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(false);
   const [blockIp, setBlockIp] = useState('');
   const [blockReason, setBlockReason] = useState('');
   const [expandedGame, setExpandedGame] = useState<string | null>(null);
+  const [userSearch, setUserSearch] = useState('');
+  const [activeTab, setActiveTab] = useState<'games' | 'users' | 'ips'>('games');
   const navigate = useNavigate();
+
+  const apiCall = useCallback(async (action: string, method = 'GET', body?: unknown) => {
+    const opts: RequestInit = {
+      method,
+      headers: {
+        'x-admin-password': password!,
+        'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        'Content-Type': 'application/json',
+      },
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(
+      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin?action=${action}`,
+      opts
+    );
+    if (res.status === 401) {
+      toast.error('Invalid password');
+      setPassword(null);
+      sessionStorage.removeItem('admin_pw');
+      throw new Error('Unauthorized');
+    }
+    return res.json();
+  }, [password]);
 
   const fetchData = useCallback(async () => {
     if (!password) return;
     setLoading(true);
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin?action=dashboard`,
-        { headers: { 'x-admin-password': password, 'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } }
-      );
-      if (res.status === 401) {
-        toast.error('Invalid password');
-        setPassword(null);
-        sessionStorage.removeItem('admin_pw');
-        return;
-      }
-      const result = await res.json();
-      setGames(result.games ?? []);
-      setBlocked(result.blocked ?? []);
-    } catch (e: any) {
-      toast.error(e.message);
+      const [dashboard, userResult] = await Promise.all([
+        apiCall('dashboard'),
+        apiCall('list_users'),
+      ]);
+      setGames(dashboard.games ?? []);
+      setBlocked(dashboard.blocked ?? []);
+      setUsers(userResult.users ?? []);
+    } catch {
+      // handled in apiCall
     } finally {
       setLoading(false);
     }
-  }, [password]);
+  }, [password, apiCall]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  // Auto-refresh every 15s
   useEffect(() => {
     if (!password) return;
     const interval = setInterval(fetchData, 15000);
@@ -102,11 +135,7 @@ export default function Admin() {
 
   const handleBlock = async () => {
     if (!blockIp.trim()) return;
-    await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin?action=block_ip`, {
-      method: 'POST',
-      headers: { 'x-admin-password': password!, 'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip_address: blockIp.trim(), reason: blockReason.trim() || null }),
-    });
+    await apiCall('block_ip', 'POST', { ip_address: blockIp.trim(), reason: blockReason.trim() || null });
     setBlockIp('');
     setBlockReason('');
     toast.success('IP blocked');
@@ -114,25 +143,55 @@ export default function Admin() {
   };
 
   const handleUnblock = async (ip: string) => {
-    await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin?action=unblock_ip`, {
-      method: 'POST',
-      headers: { 'x-admin-password': password!, 'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ip_address: ip }),
-    });
+    await apiCall('unblock_ip', 'POST', { ip_address: ip });
     toast.success('IP unblocked');
     fetchData();
   };
 
   const handleSpectate = (roomCode: string) => {
-    // Navigate to game with spectate mode
     sessionStorage.setItem('spectate_room', roomCode);
     navigate('/game?spectate=' + roomCode);
+  };
+
+  const handleSendReset = async (email: string) => {
+    try {
+      await apiCall('send_password_reset', 'POST', { email });
+      toast.success(`Password reset sent to ${email}`);
+    } catch {
+      toast.error('Failed to send reset email');
+    }
+  };
+
+  const handleBanUser = async (userId: string, username: string) => {
+    try {
+      await apiCall('ban_user', 'POST', { user_id: userId, reason: `Banned by admin` });
+      toast.success(`${username} has been banned`);
+      fetchData();
+    } catch {
+      toast.error('Failed to ban user');
+    }
+  };
+
+  const handleUnbanUser = async (userId: string, username: string) => {
+    try {
+      await apiCall('unban_user', 'POST', { user_id: userId });
+      toast.success(`${username} has been unbanned`);
+      fetchData();
+    } catch {
+      toast.error('Failed to unban user');
+    }
   };
 
   if (!password) return <AdminLogin onLogin={handleLogin} />;
 
   const activeGames = games.filter(g => g.status === 'lobby' || g.status === 'playing');
   const finishedGames = games.filter(g => g.status === 'finished');
+
+  const filteredUsers = users.filter(u => {
+    if (!userSearch) return true;
+    const q = userSearch.toLowerCase();
+    return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+  });
 
   return (
     <main className="min-h-screen bg-background p-4 md:p-8">
@@ -150,60 +209,207 @@ export default function Admin() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <StatCard label="Active Games" value={activeGames.length} emoji="🎮" />
           <StatCard label="Total Games" value={games.length} emoji="📊" />
           <StatCard label="Active Players" value={activeGames.reduce((s, g) => s + g.player_count, 0)} emoji="👥" />
+          <StatCard label="Registered Users" value={users.length} emoji="👤" />
           <StatCard label="Blocked IPs" value={blocked.length} emoji="🚫" />
         </div>
 
-        {/* Active Games */}
-        <section className="space-y-3">
-          <h2 className="text-xl font-bold text-foreground">🎮 Active Games ({activeGames.length})</h2>
-          {activeGames.length === 0 && <p className="text-muted-foreground text-sm">No active games right now.</p>}
-          {activeGames.map(g => (
-            <GameCard key={g.id} game={g} expanded={expandedGame === g.id}
-              onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
-              onSpectate={() => handleSpectate(g.room_code)}
-              onBlockIp={(ip) => { setBlockIp(ip); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }}
-            />
+        {/* Tabs */}
+        <div className="flex gap-1 bg-muted rounded-lg p-1">
+          {(['games', 'users', 'ips'] as const).map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`flex-1 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                activeTab === tab
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {tab === 'games' ? '🎮 Games' : tab === 'users' ? '👤 Users' : '🚫 IP Bans'}
+            </button>
           ))}
-        </section>
+        </div>
 
-        {/* Finished Games */}
-        <section className="space-y-3">
-          <h2 className="text-xl font-bold text-foreground">📜 Game History ({finishedGames.length})</h2>
-          {finishedGames.map(g => (
-            <GameCard key={g.id} game={g} expanded={expandedGame === g.id}
-              onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
-              onBlockIp={(ip) => { setBlockIp(ip); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }}
-            />
-          ))}
-        </section>
-
-        {/* Block IP */}
-        <section className="space-y-3 bg-card rounded-xl border p-4">
-          <h2 className="text-xl font-bold text-foreground">🚫 IP Management</h2>
-          <div className="flex gap-2 flex-wrap">
-            <Input value={blockIp} onChange={e => setBlockIp(e.target.value)} placeholder="IP Address" className="max-w-[200px]" />
-            <Input value={blockReason} onChange={e => setBlockReason(e.target.value)} placeholder="Reason (optional)" className="max-w-[250px]" />
-            <Button onClick={handleBlock} variant="destructive" size="sm">Block IP</Button>
-          </div>
-          {blocked.length > 0 && (
-            <div className="space-y-1 mt-2">
-              {blocked.map(b => (
-                <div key={b.id} className="flex items-center justify-between bg-destructive/10 rounded-lg px-3 py-2 text-sm">
-                  <div>
-                    <span className="font-mono text-foreground">{b.ip_address}</span>
-                    {b.reason && <span className="text-muted-foreground ml-2">— {b.reason}</span>}
-                    <span className="text-muted-foreground ml-2 text-xs">{new Date(b.blocked_at).toLocaleDateString()}</span>
-                  </div>
-                  <Button variant="ghost" size="sm" onClick={() => handleUnblock(b.ip_address)}>Unblock</Button>
-                </div>
+        {/* Games Tab */}
+        {activeTab === 'games' && (
+          <>
+            <section className="space-y-3">
+              <h2 className="text-xl font-bold text-foreground">🎮 Active Games ({activeGames.length})</h2>
+              {activeGames.length === 0 && <p className="text-muted-foreground text-sm">No active games right now.</p>}
+              {activeGames.map(g => (
+                <GameCard key={g.id} game={g} expanded={expandedGame === g.id}
+                  onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
+                  onSpectate={() => handleSpectate(g.room_code)}
+                  onBlockIp={(ip) => { setBlockIp(ip); setActiveTab('ips'); }}
+                />
               ))}
+            </section>
+            <section className="space-y-3">
+              <h2 className="text-xl font-bold text-foreground">📜 Game History ({finishedGames.length})</h2>
+              {finishedGames.map(g => (
+                <GameCard key={g.id} game={g} expanded={expandedGame === g.id}
+                  onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
+                  onBlockIp={(ip) => { setBlockIp(ip); setActiveTab('ips'); }}
+                />
+              ))}
+            </section>
+          </>
+        )}
+
+        {/* Users Tab */}
+        {activeTab === 'users' && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-foreground">👤 User Management ({users.length})</h2>
+              <Input
+                value={userSearch}
+                onChange={e => setUserSearch(e.target.value)}
+                placeholder="Search by username or email…"
+                className="max-w-xs"
+              />
             </div>
-          )}
-        </section>
+            <div className="bg-card rounded-xl border overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-muted-foreground text-xs border-b">
+                      <th className="p-3">User</th>
+                      <th className="p-3">Email</th>
+                      <th className="p-3">Provider</th>
+                      <th className="p-3">Elo</th>
+                      <th className="p-3">Games</th>
+                      <th className="p-3">Last Sign In</th>
+                      <th className="p-3">Joined</th>
+                      <th className="p-3">Status</th>
+                      <th className="p-3">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredUsers.map(u => (
+                      <tr key={u.id} className="border-t border-border/50 hover:bg-muted/30 transition-colors">
+                        <td className="p-3">
+                          <div className="flex items-center gap-2">
+                            {u.avatar_url ? (
+                              <img src={u.avatar_url} alt="" className="w-6 h-6 rounded-full" />
+                            ) : (
+                              <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center text-xs">
+                                {u.username.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <span className="font-medium text-foreground">{u.username}</span>
+                          </div>
+                        </td>
+                        <td className="p-3 text-muted-foreground font-mono text-xs">{u.email}</td>
+                        <td className="p-3">
+                          <span className={`text-xs px-1.5 py-0.5 rounded ${
+                            u.is_google
+                              ? 'bg-blue-500/20 text-blue-400'
+                              : 'bg-muted text-muted-foreground'
+                          }`}>
+                            {u.is_google ? '🔵 Google' : '✉️ Email'}
+                          </span>
+                        </td>
+                        <td className="p-3 font-medium text-foreground">{u.elo}</td>
+                        <td className="p-3 text-muted-foreground">
+                          {u.games_played}P / {u.games_won}W
+                        </td>
+                        <td className="p-3 text-xs text-muted-foreground">
+                          {u.last_sign_in
+                            ? new Date(u.last_sign_in).toLocaleString()
+                            : 'Never'}
+                        </td>
+                        <td className="p-3 text-xs text-muted-foreground">
+                          {new Date(u.created_at).toLocaleDateString()}
+                        </td>
+                        <td className="p-3">
+                          {u.is_banned ? (
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-destructive/20 text-destructive">
+                              Banned
+                            </span>
+                          ) : (
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-green-500/20 text-green-400">
+                              Active
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <div className="flex gap-1">
+                            {!u.is_google && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs"
+                                onClick={() => handleSendReset(u.email)}
+                              >
+                                🔑 Reset PW
+                              </Button>
+                            )}
+                            {u.is_banned ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs text-green-400"
+                                onClick={() => handleUnbanUser(u.id, u.username)}
+                              >
+                                ✅ Unban
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs text-destructive"
+                                onClick={() => handleBanUser(u.id, u.username)}
+                              >
+                                🚫 Ban
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredUsers.length === 0 && (
+                      <tr>
+                        <td colSpan={9} className="p-6 text-center text-muted-foreground">
+                          {userSearch ? 'No users match your search.' : 'No registered users yet.'}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* IP Bans Tab */}
+        {activeTab === 'ips' && (
+          <section className="space-y-3 bg-card rounded-xl border p-4">
+            <h2 className="text-xl font-bold text-foreground">🚫 IP Management</h2>
+            <div className="flex gap-2 flex-wrap">
+              <Input value={blockIp} onChange={e => setBlockIp(e.target.value)} placeholder="IP Address" className="max-w-[200px]" />
+              <Input value={blockReason} onChange={e => setBlockReason(e.target.value)} placeholder="Reason (optional)" className="max-w-[250px]" />
+              <Button onClick={handleBlock} variant="destructive" size="sm">Block IP</Button>
+            </div>
+            {blocked.length > 0 && (
+              <div className="space-y-1 mt-2">
+                {blocked.map(b => (
+                  <div key={b.id} className="flex items-center justify-between bg-destructive/10 rounded-lg px-3 py-2 text-sm">
+                    <div>
+                      <span className="font-mono text-foreground">{b.ip_address}</span>
+                      {b.reason && <span className="text-muted-foreground ml-2">— {b.reason}</span>}
+                      <span className="text-muted-foreground ml-2 text-xs">{new Date(b.blocked_at).toLocaleDateString()}</span>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => handleUnblock(b.ip_address)}>Unblock</Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </main>
   );
