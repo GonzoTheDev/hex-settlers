@@ -441,9 +441,8 @@ interface GameStore {
     isRanked: false,
     playerAuthIds: {} as Record<number, string>,
     hideNumbers: false,
-    isRanked: false,
-    playerAuthIds: {} as Record<number, string>,
-    hideNumbers: false,
+
+
     setIsRanked: (ranked) => set({ isRanked: ranked }),
     setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
