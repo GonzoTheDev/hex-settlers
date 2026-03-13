@@ -537,6 +537,7 @@ export function playMonopoly(state: GameState, playerId: number, resource: Resou
     p.resources[resource] = 0;
   }
   s.players[playerId].resources[resource] += total;
+  if (s.stats[playerId]) s.stats[playerId].monopolyGains += total;
   s.log = [...s.log, `${s.players[playerId].name} played Monopoly on ${resource} (took ${total})`];
   return s;
 }
