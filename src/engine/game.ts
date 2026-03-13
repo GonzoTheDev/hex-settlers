@@ -376,6 +376,9 @@ function stealFrom(state: GameState, targetId: number) {
   const stolen = available[Math.floor(Math.random() * available.length)];
   target.resources[stolen]--;
   state.players[state.currentPlayer].resources[stolen]++;
+  // Track steal stats
+  if (state.stats[state.currentPlayer]) state.stats[state.currentPlayer].resourcesStolen++;
+  if (state.stats[targetId]) state.stats[targetId].resourcesStolenFrom++;
   state.log = [...state.log, `${state.players[state.currentPlayer].name} stole from ${target.name}`];
 }
 
