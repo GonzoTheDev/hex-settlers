@@ -65,6 +65,12 @@ export function ActionTray() {
         </div>
       </div>
 
+      {state.phase === 'finished' && (
+        <div className="flex justify-center">
+          <GameStatsDialog />
+        </div>
+      )}
+
       <TurnTimer />
 
       {state.dice && (
