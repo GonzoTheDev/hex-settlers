@@ -415,6 +415,7 @@ interface GameStore {
           set(s => ({ pings: s.pings.filter(p => p.id !== ping.id) }));
         }, 1500);
       }
+    }
   };
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
