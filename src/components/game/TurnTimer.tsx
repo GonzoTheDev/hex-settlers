@@ -27,9 +27,14 @@ export function TurnTimer() {
       return;
     }
 
-    // Pause timer during robber_discard
-    if (state.turnTimerPausedAt) {
-      const elapsed = (state.turnTimerPausedAt - state.turnStartedAt) / 1000;
+    // Pause timer during robber_discard or any non-actionable phase
+    const pausedPhases = ['robber_discard', 'robber_move', 'robber_desert_reward', 'steal_target',
+      'setup_settlement', 'setup_road', 'map_vote', 'number_vote', 'finished'];
+    const isPhasePaused = pausedPhases.includes(state.phase);
+
+    if (state.turnTimerPausedAt || isPhasePaused) {
+      const pauseTime = state.turnTimerPausedAt || Date.now();
+      const elapsed = (pauseTime - state.turnStartedAt) / 1000;
       const left = Math.max(0, state.turnTimerSeconds - elapsed);
       setRemaining(Math.ceil(left));
       return;
