@@ -13,6 +13,9 @@ export function TurnTimer() {
   const playedTimeUp = useRef(false);
 
   const isMyTurn = !state ? false : (networkMode === 'local' || state.currentPlayer === localPlayerId);
+  // Only the host (or local mode) should auto-end turns on timer expiry — never clients.
+  // The host does it for ANY player's turn, not just their own.
+  const canAutoEnd = networkMode === 'local' || networkMode === 'host';
 
   useEffect(() => {
     // Reset sound trackers on new turn
@@ -54,14 +57,16 @@ export function TurnTimer() {
 
       if (left <= 0) {
         if (intervalRef.current) clearInterval(intervalRef.current);
-        if (isMyTurn) {
+        if (isMyTurn && !playedTimeUp.current) {
+          playedTimeUp.current = true;
+          playTimeUp();
+        }
+        // Only host/local auto-ends turns — and for ANY player, not just their own
+        if (canAutoEnd && (state.phase === 'main' || state.phase === 'roll')) {
           if (!playedTimeUp.current) {
             playedTimeUp.current = true;
-            playTimeUp();
           }
-          if (state.phase === 'main' || state.phase === 'roll') {
-            endTurn();
-          }
+          endTurn();
         }
       }
     };
@@ -69,7 +74,7 @@ export function TurnTimer() {
     tick();
     intervalRef.current = setInterval(tick, 500);
     return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [state?.turnStartedAt, state?.turnTimerSeconds, state?.phase, state?.currentPlayer, state?.turnTimerPausedAt, networkMode, localPlayerId, endTurn, isMyTurn]);
+  }, [state?.turnStartedAt, state?.turnTimerSeconds, state?.phase, state?.currentPlayer, state?.turnTimerPausedAt, networkMode, localPlayerId, endTurn, isMyTurn, canAutoEnd]);
 
   if (remaining === null || !state?.turnTimerSeconds) return null;
 
