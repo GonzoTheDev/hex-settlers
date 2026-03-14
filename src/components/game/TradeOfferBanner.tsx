@@ -25,7 +25,11 @@ export function TradeOfferBanner() {
       return;
     }
     setSecondsLeft(TRADE_TIMEOUT);
-    playTradeOffer();
+    // Only play sound if this player is NOT the proposer
+    const pid = networkMode === 'local' ? state?.currentPlayer : localPlayerId;
+    if (tradeOffer.fromPlayer !== pid) {
+      playTradeOffer();
+    }
     timerRef.current = setInterval(() => {
       setSecondsLeft(prev => {
         if (prev <= 1) {

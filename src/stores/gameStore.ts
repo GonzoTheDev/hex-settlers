@@ -416,16 +416,6 @@ interface GameStore {
         }, 1500);
       }
     }
-
-    // Host also receives pings directly via broadcast
-    if (store.networkMode === 'host' && type === 'ping') {
-      const ping = data as Ping;
-      set(s => ({ pings: [...s.pings, ping] }));
-      playPing();
-      setTimeout(() => {
-        set(s => ({ pings: s.pings.filter(p => p.id !== ping.id) }));
-      }, 1500);
-    }
   };
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
