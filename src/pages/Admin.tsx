@@ -457,7 +457,7 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish }:
           </span>
           <span className="font-mono font-bold text-foreground tracking-wider">{game.room_code}</span>
           <span className="text-sm text-muted-foreground">👑 {game.host_name}</span>
-          <span className="text-sm text-muted-foreground">👥 {game.player_count}</span>
+          <span className="text-sm text-muted-foreground">👥 {game.player_sessions.length || game.player_count}</span>
           {game.map_size && <span className="text-xs text-muted-foreground">🗺️ {game.map_size}</span>}
           {game.winner_name && <span className="text-sm text-accent">🏆 {game.winner_name}</span>}
         </div>
