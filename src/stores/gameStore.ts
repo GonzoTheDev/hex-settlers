@@ -741,7 +741,17 @@ interface GameStore {
       set({ mode: 'place_city', validTargets: Engine.getValidCityVertices(state, pid) });
     },
 
-    cancelMode: () => set({ mode: 'none', validTargets: [], pendingPlacement: null }),
+    cancelMode: () => {
+      const { state, networkMode, localPlayerId } = get();
+      if (state && ['setup_settlement', 'setup_road'].includes(state.phase)) {
+        // Re-derive mode so the player can still place during setup
+        const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+        const dm = deriveMode(state, pid);
+        set({ ...dm, pendingPlacement: null });
+      } else {
+        set({ mode: 'none', validTargets: [], pendingPlacement: null });
+      }
+    },
 
     buyDevCard: () => {
       const { state, networkMode, session, localPlayerId } = get();
