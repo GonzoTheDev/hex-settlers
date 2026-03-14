@@ -363,6 +363,9 @@ interface GameStore {
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
+        // Validate color isn't already taken by another player
+        const isTaken = store.lobbyPlayers.some((p, i) => i !== playerIndex && p.color === color);
+        if (isTaken) return;
         const updated = store.lobbyPlayers.map((p, i) => i === playerIndex ? { ...p, color } : p);
         set({ lobbyPlayers: updated });
         store.session?.send('lobby_update', updated);
