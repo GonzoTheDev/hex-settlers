@@ -2,7 +2,7 @@ export type TerrainType = 'forest' | 'fields' | 'pasture' | 'hills' | 'mountains
 export type ResourceType = 'wood' | 'wheat' | 'sheep' | 'brick' | 'ore';
 export type DevCardType = 'knight' | 'road_building' | 'year_of_plenty' | 'monopoly' | 'victory_point';
 export type GamePhase = 'map_vote' | 'setup_settlement' | 'setup_road' | 'number_vote' | 'roll' | 'robber_discard' | 'robber_move' | 'robber_steal' | 'robber_desert_reward' | 'main' | 'finished';
-export type MapSize = 'small' | 'standard' | 'large' | 'huge' | 'enormous';
+export type MapSize = 'small' | 'standard' | 'large' | 'huge' | 'enormous' | 'epic';
 
 export const ALL_RESOURCES: ResourceType[] = ['wood', 'wheat', 'sheep', 'brick', 'ore'];
 
