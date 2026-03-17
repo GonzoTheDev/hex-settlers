@@ -216,13 +216,16 @@ const PORT_COUNTS: Record<MapSize, number> = {
   large: 12,
   huge: 15,
   enormous: 18,
+  epic: 22,
 };
 
-function getPortTypes(count: number): { type: 'generic' | ResourceType; ratio: number }[] {
-  const resources: ('generic' | ResourceType)[] = ['wood', 'wheat', 'sheep', 'brick', 'ore'];
+function getPortTypes(count: number, mapSize: MapSize = 'standard'): { type: 'generic' | ResourceType; ratio: number }[] {
+  const resources: ResourceType[] = ['wood', 'wheat', 'sheep', 'brick', 'ore'];
   const ports: { type: 'generic' | ResourceType; ratio: number }[] = [];
-  // Always include one of each resource port
-  for (const r of resources) ports.push({ type: r, ratio: 2 });
+  const resourcePortCount = mapSize === 'epic' ? 2 : 1;
+  for (const r of resources) {
+    for (let i = 0; i < resourcePortCount; i++) ports.push({ type: r, ratio: 2 });
+  }
   // Fill the rest with generic 3:1
   while (ports.length < count) ports.push({ type: 'generic', ratio: 3 });
   return shuffle(ports);
