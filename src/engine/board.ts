@@ -240,7 +240,7 @@ function assignPorts(vertices: Record<string, VertexData>, edges: Record<string,
   });
 
   const portCount = PORT_COUNTS[mapSize];
-  const portTypes = getPortTypes(portCount);
+  const portTypes = getPortTypes(portCount, mapSize);
 
   const step = coastal.length / portCount;
   for (let i = 0; i < portCount; i++) {
