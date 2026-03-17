@@ -70,43 +70,64 @@ const MAP_CONFIGS: Record<MapSize, { radius: number; terrains: TerrainType[]; nu
   huge: {
     radius: 4,
     terrains: [
-      // 61 hexes total: 12 forest, 12 fields, 12 pasture, 11 hills, 11 mountains, 3 desert
+      // 61 hexes total: 12 forest, 12 fields, 12 pasture, 12 hills, 11 mountains, 2 desert
       ...Array(12).fill('forest' as TerrainType),
       ...Array(12).fill('fields' as TerrainType),
       ...Array(12).fill('pasture' as TerrainType),
-      ...Array(11).fill('hills' as TerrainType),
+      ...Array(12).fill('hills' as TerrainType),
       ...Array(11).fill('mountains' as TerrainType),
-      ...Array(3).fill('desert' as TerrainType),
+      ...Array(2).fill('desert' as TerrainType),
     ],
     numbers: [
-      // 58 numbers needed (61 - 3 deserts)
+      // 59 numbers needed (61 - 2 deserts)
       2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4,
       5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6,
       8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9,
       10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11,
       12, 12, 12,
-      2, 3, 4, 5, 9, 10,
+      2, 3, 4, 5, 9, 10, 11,
     ],
   },
   enormous: {
     radius: 5,
     terrains: [
-      // 91 hexes total: 18 forest, 18 fields, 17 pasture, 17 hills, 17 mountains, 4 desert
+      // 91 hexes total: 18 forest, 18 fields, 18 pasture, 18 hills, 17 mountains, 2 desert
       ...Array(18).fill('forest' as TerrainType),
       ...Array(18).fill('fields' as TerrainType),
-      ...Array(17).fill('pasture' as TerrainType),
-      ...Array(17).fill('hills' as TerrainType),
+      ...Array(18).fill('pasture' as TerrainType),
+      ...Array(18).fill('hills' as TerrainType),
       ...Array(17).fill('mountains' as TerrainType),
-      ...Array(4).fill('desert' as TerrainType),
+      ...Array(2).fill('desert' as TerrainType),
     ],
     numbers: [
-      // 87 numbers needed (91 - 4 deserts)
+      // 89 numbers needed (91 - 2 deserts)
       2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4,
       5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6,
       8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9,
       10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11,
       12, 12, 12, 12, 12,
-      2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 3, 4, 5, 9, 10, 11,
+      2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 3, 4, 5, 9, 10, 11, 6, 8,
+    ],
+  },
+  epic: {
+    radius: 6,
+    terrains: [
+      // 127 hexes total: 25 each resource type, 2 desert
+      ...Array(25).fill('forest' as TerrainType),
+      ...Array(25).fill('fields' as TerrainType),
+      ...Array(25).fill('pasture' as TerrainType),
+      ...Array(25).fill('hills' as TerrainType),
+      ...Array(25).fill('mountains' as TerrainType),
+      ...Array(2).fill('desert' as TerrainType),
+    ],
+    numbers: [
+      // 125 numbers needed (127 - 2 deserts)
+      2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+      5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6,
+      8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+      10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+      12, 12, 12, 12, 12, 12,
+      2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12, 2, 3, 4, 5, 9, 10, 11, 12, 6, 8, 3,
     ],
   },
 };
