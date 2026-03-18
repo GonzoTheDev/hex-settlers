@@ -658,6 +658,7 @@ interface GameStore {
             set({ state: ns, mode: 'none', validTargets: [], pendingPlacement: null });
           }
           broadcast();
+          handleFinishedGame(ns);
         }
       }
     },
