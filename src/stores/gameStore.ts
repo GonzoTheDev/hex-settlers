@@ -784,7 +784,9 @@ interface GameStore {
       }
 
       if (card === 'knight') {
-        set({ state: Engine.playKnight(state, state.currentPlayer), mode: 'move_robber', validTargets: [] });
+        const nsK = Engine.playKnight(state, state.currentPlayer);
+        set({ state: nsK, mode: 'move_robber', validTargets: [] });
+        handleFinishedGame(nsK);
       } else if (card === 'road_building') {
         const ns = Engine.playRoadBuilding(state, state.currentPlayer);
         set({ state: ns, mode: 'road_building', validTargets: Engine.getValidRoadEdges(ns, ns.currentPlayer) });
