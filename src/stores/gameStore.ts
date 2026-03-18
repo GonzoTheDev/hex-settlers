@@ -765,8 +765,10 @@ interface GameStore {
       const { state, networkMode, session, localPlayerId } = get();
       if (!state || state.phase === 'finished') return;
       if (networkMode === 'client') { session?.send('intent', { action: 'buyDevCard', playerId: localPlayerId }); return; }
-      set({ state: Engine.buyDevCard(state, state.currentPlayer) });
+      const ns = Engine.buyDevCard(state, state.currentPlayer);
+      set({ state: ns });
       broadcast();
+      handleFinishedGame(ns);
     },
 
     playDevCard: (card, params) => {
