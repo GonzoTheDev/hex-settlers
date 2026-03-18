@@ -617,11 +617,15 @@ interface GameStore {
           }
           broadcast();
         } else if (mode === 'place_settlement') {
-          set({ state: Engine.buildSettlement(state, state.currentPlayer, key), mode: 'none', validTargets: [], pendingPlacement: null });
+          const ns2 = Engine.buildSettlement(state, state.currentPlayer, key);
+          set({ state: ns2, mode: 'none', validTargets: [], pendingPlacement: null });
           broadcast();
+          handleFinishedGame(ns2);
         } else if (mode === 'place_city') {
-          set({ state: Engine.buildCity(state, state.currentPlayer, key), mode: 'none', validTargets: [], pendingPlacement: null });
+          const ns2 = Engine.buildCity(state, state.currentPlayer, key);
+          set({ state: ns2, mode: 'none', validTargets: [], pendingPlacement: null });
           broadcast();
+          handleFinishedGame(ns2);
         }
         return;
       }
