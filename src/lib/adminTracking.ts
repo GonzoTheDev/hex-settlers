@@ -29,6 +29,10 @@ export async function trackPlayerJoined(roomCode: string, playerName: string, cl
   await callCheckin({ action: 'join_game', room_code: roomCode, player_name: playerName, client_id: clientId });
 }
 
-export async function updateGameStatus(gameSessionId: string, status: string, opts?: { playerCount?: number; winnerName?: string }) {
-  await callCheckin({ action: 'update_game', game_session_id: gameSessionId, status, ...opts });
+export async function updateGameStatus(gameSessionId: string, status: string, opts?: { playerCount?: number; winnerName?: string; mapSize?: string }) {
+  const body: Record<string, unknown> = { action: 'update_game', game_session_id: gameSessionId, status };
+  if (opts?.playerCount !== undefined) body.player_count = opts.playerCount;
+  if (opts?.winnerName) body.winner_name = opts.winnerName;
+  if (opts?.mapSize) body.map_size = opts.mapSize;
+  await callCheckin(body);
 }

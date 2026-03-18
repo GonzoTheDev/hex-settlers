@@ -103,6 +103,7 @@ Deno.serve(async (req) => {
           if (winner_name) updates.winner_name = winner_name
         }
         if (player_count !== undefined) updates.player_count = player_count
+        if (map_size) updates.map_size = map_size
         await supabase.from('game_sessions').update(updates).eq('id', game_session_id)
       }
       return json({ success: true })

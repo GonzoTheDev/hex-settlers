@@ -536,7 +536,7 @@ interface GameStore {
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
-      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length });
+      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize });
     },
 
     leaveRoom: () => {
@@ -617,11 +617,15 @@ interface GameStore {
           }
           broadcast();
         } else if (mode === 'place_settlement') {
-          set({ state: Engine.buildSettlement(state, state.currentPlayer, key), mode: 'none', validTargets: [], pendingPlacement: null });
+          const ns2 = Engine.buildSettlement(state, state.currentPlayer, key);
+          set({ state: ns2, mode: 'none', validTargets: [], pendingPlacement: null });
           broadcast();
+          handleFinishedGame(ns2);
         } else if (mode === 'place_city') {
-          set({ state: Engine.buildCity(state, state.currentPlayer, key), mode: 'none', validTargets: [], pendingPlacement: null });
+          const ns2 = Engine.buildCity(state, state.currentPlayer, key);
+          set({ state: ns2, mode: 'none', validTargets: [], pendingPlacement: null });
           broadcast();
+          handleFinishedGame(ns2);
         }
         return;
       }
@@ -654,6 +658,7 @@ interface GameStore {
             set({ state: ns, mode: 'none', validTargets: [], pendingPlacement: null });
           }
           broadcast();
+          handleFinishedGame(ns);
         }
       }
     },
@@ -721,6 +726,7 @@ interface GameStore {
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm, tradeOffer: null });
       broadcast();
+      handleFinishedGame(ns);
     },
 
     enterBuildRoad: () => {
@@ -760,8 +766,10 @@ interface GameStore {
       const { state, networkMode, session, localPlayerId } = get();
       if (!state || state.phase === 'finished') return;
       if (networkMode === 'client') { session?.send('intent', { action: 'buyDevCard', playerId: localPlayerId }); return; }
-      set({ state: Engine.buyDevCard(state, state.currentPlayer) });
+      const ns = Engine.buyDevCard(state, state.currentPlayer);
+      set({ state: ns });
       broadcast();
+      handleFinishedGame(ns);
     },
 
     playDevCard: (card, params) => {
@@ -777,7 +785,9 @@ interface GameStore {
       }
 
       if (card === 'knight') {
-        set({ state: Engine.playKnight(state, state.currentPlayer), mode: 'move_robber', validTargets: [] });
+        const nsK = Engine.playKnight(state, state.currentPlayer);
+        set({ state: nsK, mode: 'move_robber', validTargets: [] });
+        handleFinishedGame(nsK);
       } else if (card === 'road_building') {
         const ns = Engine.playRoadBuilding(state, state.currentPlayer);
         set({ state: ns, mode: 'road_building', validTargets: Engine.getValidRoadEdges(ns, ns.currentPlayer) });
