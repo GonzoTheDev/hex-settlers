@@ -536,7 +536,7 @@ interface GameStore {
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
-      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length });
+      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize });
     },
 
     leaveRoom: () => {
