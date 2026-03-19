@@ -398,8 +398,10 @@ interface GameStore {
         if (data.clientId !== store.clientId) return;
         const state = data.state as GameState;
         const dm = deriveMode(state, data.playerIndex);
-        set({ state, localPlayerId: data.playerIndex, ...dm });
+        set({ state, localPlayerId: data.playerIndex, awaitingReconnect: false, ...dm });
       } else if (type === 'state_update') {
+        // Skip state updates until reconnect handshake completes
+        if (store.awaitingReconnect) return;
         const state = data as GameState;
         const dm = deriveMode(state, get().localPlayerId);
         set({ state, ...dm });
