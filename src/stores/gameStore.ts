@@ -116,6 +116,7 @@ interface GameStore {
   roomCode: string | null;
   lobbyPlayers: LobbyPlayer[];
   clientId: string | null;
+  awaitingReconnect: boolean;
   tradeOffer: TradeOffer | null;
   turnTimerSeconds: number | null;
   mapSize: MapSize;
@@ -378,7 +379,7 @@ interface GameStore {
       if (type === 'lobby_update') {
         const players = data as LobbyPlayer[];
         const myIdx = players.findIndex((p: LobbyPlayer) => p.clientId === store.clientId);
-        set({ lobbyPlayers: players, localPlayerId: myIdx >= 0 ? myIdx : store.localPlayerId });
+        set({ lobbyPlayers: players, localPlayerId: myIdx >= 0 ? myIdx : store.localPlayerId, awaitingReconnect: false });
       } else if (type === 'lobby_timer') {
         set({ turnTimerSeconds: data.seconds });
       } else if (type === 'lobby_map_size') {
@@ -398,8 +399,10 @@ interface GameStore {
         if (data.clientId !== store.clientId) return;
         const state = data.state as GameState;
         const dm = deriveMode(state, data.playerIndex);
-        set({ state, localPlayerId: data.playerIndex, ...dm });
+        set({ state, localPlayerId: data.playerIndex, awaitingReconnect: false, ...dm });
       } else if (type === 'state_update') {
+        // Skip state updates until reconnect handshake completes
+        if (store.awaitingReconnect) return;
         const state = data as GameState;
         const dm = deriveMode(state, get().localPlayerId);
         set({ state, ...dm });
@@ -434,6 +437,7 @@ interface GameStore {
     pendingPlacement: null as string | null,
     networkMode: 'local' as const, session: null, localPlayerId: 0,
     roomCode: null, lobbyPlayers: [] as LobbyPlayer[], clientId: null,
+    awaitingReconnect: false,
     tradeOffer: null, turnTimerSeconds: null as number | null,
     mapSize: 'standard' as MapSize,
     lobbyError: null,
@@ -505,7 +509,7 @@ interface GameStore {
         },
       });
       await session.connect();
-      set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null });
+      set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null, awaitingReconnect: true });
       session.send('join_request', { name: playerName, clientId: cid, authId: authId || null });
       // Track this player's join from their own browser (so IP is theirs)
       trackPlayerJoined(code, playerName, cid);
@@ -541,7 +545,7 @@ interface GameStore {
 
     leaveRoom: () => {
       get().session?.disconnect();
-      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {} });
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {}, awaitingReconnect: false });
     },
 
     voteMap: (vote) => {
