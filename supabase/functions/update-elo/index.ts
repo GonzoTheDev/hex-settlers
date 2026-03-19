@@ -108,6 +108,7 @@ Deno.serve(async (req) => {
         games_played: profile.games_played + 1,
         games_won: profile.games_won + (isWinner ? 1 : 0),
         losses: profile.losses + (isWinner ? 0 : 1),
+        updated_at: new Date().toISOString(),
       }).eq("id", p.userId);
       console.log('[update-elo] Solo update:', p.userId, profile.elo, '->', newElo);
       return json({ success: true, eloChanges: { [p.userId]: eloChange } });
@@ -131,6 +132,7 @@ Deno.serve(async (req) => {
             games_played: profile.games_played + 1,
             games_won: profile.games_won + (isWinner ? 1 : 0),
             losses: profile.losses + (isWinner ? 0 : 1),
+            updated_at: new Date().toISOString(),
           })
           .eq("id", p.userId)
       );
