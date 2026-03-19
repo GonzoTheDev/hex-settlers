@@ -509,7 +509,7 @@ interface GameStore {
         },
       });
       await session.connect();
-      set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null });
+      set({ roomCode: code, session, networkMode: 'client', lobbyPlayers: [], clientId: cid, lobbyError: null, awaitingReconnect: true });
       session.send('join_request', { name: playerName, clientId: cid, authId: authId || null });
       // Track this player's join from their own browser (so IP is theirs)
       trackPlayerJoined(code, playerName, cid);
