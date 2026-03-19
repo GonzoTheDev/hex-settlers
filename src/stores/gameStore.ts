@@ -379,7 +379,7 @@ interface GameStore {
       if (type === 'lobby_update') {
         const players = data as LobbyPlayer[];
         const myIdx = players.findIndex((p: LobbyPlayer) => p.clientId === store.clientId);
-        set({ lobbyPlayers: players, localPlayerId: myIdx >= 0 ? myIdx : store.localPlayerId });
+        set({ lobbyPlayers: players, localPlayerId: myIdx >= 0 ? myIdx : store.localPlayerId, awaitingReconnect: false });
       } else if (type === 'lobby_timer') {
         set({ turnTimerSeconds: data.seconds });
       } else if (type === 'lobby_map_size') {
