@@ -116,6 +116,7 @@ interface GameStore {
   roomCode: string | null;
   lobbyPlayers: LobbyPlayer[];
   clientId: string | null;
+  awaitingReconnect: boolean;
   tradeOffer: TradeOffer | null;
   turnTimerSeconds: number | null;
   mapSize: MapSize;
