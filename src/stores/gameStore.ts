@@ -434,6 +434,7 @@ interface GameStore {
     pendingPlacement: null as string | null,
     networkMode: 'local' as const, session: null, localPlayerId: 0,
     roomCode: null, lobbyPlayers: [] as LobbyPlayer[], clientId: null,
+    awaitingReconnect: false,
     tradeOffer: null, turnTimerSeconds: null as number | null,
     mapSize: 'standard' as MapSize,
     lobbyError: null,
