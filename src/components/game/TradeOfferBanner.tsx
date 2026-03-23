@@ -67,21 +67,26 @@ export function TradeOfferBanner() {
       <p className="text-xs font-medium text-card-foreground text-center">
         📢 {proposer.name} offers a trade!
       </p>
-      <div className="flex items-center justify-center gap-2 text-xs">
-        <div className="flex gap-1">
-          {offerItems.map(r => (
-            <span key={r} className="bg-secondary/50 rounded px-1 py-0.5">
-              {RI[r]}×{tradeOffer.offer[r]}
-            </span>
-          ))}
+      <div className="space-y-1 text-xs">
+        <div className="flex items-center gap-1.5">
+          <span className="text-muted-foreground font-medium shrink-0">They give:</span>
+          <div className="flex gap-1 flex-wrap">
+            {offerItems.map(r => (
+              <span key={r} className="bg-green-500/20 text-green-300 border border-green-500/30 rounded px-1.5 py-0.5 font-medium">
+                {RI[r]}×{tradeOffer.offer[r]}
+              </span>
+            ))}
+          </div>
         </div>
-        <span className="text-muted-foreground">→</span>
-        <div className="flex gap-1">
-          {wantItems.map(r => (
-            <span key={r} className="bg-secondary/50 rounded px-1 py-0.5">
-              {RI[r]}×{tradeOffer.want[r]}
-            </span>
-          ))}
+        <div className="flex items-center gap-1.5">
+          <span className="text-muted-foreground font-medium shrink-0">You give:</span>
+          <div className="flex gap-1 flex-wrap">
+            {wantItems.map(r => (
+              <span key={r} className="bg-red-500/20 text-red-300 border border-red-500/30 rounded px-1.5 py-0.5 font-medium">
+                {RI[r]}×{tradeOffer.want[r]}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
       <div className="w-full h-1.5 bg-secondary/30 rounded-full overflow-hidden">
