@@ -884,9 +884,9 @@ interface GameStore {
       const { state, networkMode, localPlayerId, session } = get();
       if (!state) return;
 
-      // Rate limiting: max 3 pings in 5 seconds, then 10s cooldown
+      // Rate limiting: max 3 pings in 10 seconds, then 10s cooldown
       const now = Date.now();
-      const recentPings = pingTimestamps.filter(t => now - t < 5000);
+      const recentPings = pingTimestamps.filter(t => now - t < 10000);
       if (pingCooldownUntil > now) return; // in cooldown
       if (recentPings.length >= 3) {
         pingCooldownUntil = now + 10000;
