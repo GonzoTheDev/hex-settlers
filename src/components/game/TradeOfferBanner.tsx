@@ -72,7 +72,7 @@ export function TradeOfferBanner() {
           <span className="text-muted-foreground font-medium shrink-0">They give:</span>
           <div className="flex gap-1 flex-wrap">
             {offerItems.map(r => (
-              <span key={r} className="bg-green-500/20 text-green-300 border border-green-500/30 rounded px-1.5 py-0.5 font-medium">
+              <span key={r} className="rounded px-1.5 py-0.5 font-medium text-foreground">
                 {RI[r]}×{tradeOffer.offer[r]}
               </span>
             ))}
@@ -82,7 +82,7 @@ export function TradeOfferBanner() {
           <span className="text-muted-foreground font-medium shrink-0">You give:</span>
           <div className="flex gap-1 flex-wrap">
             {wantItems.map(r => (
-              <span key={r} className="bg-red-500/20 text-red-300 border border-red-500/30 rounded px-1.5 py-0.5 font-medium">
+              <span key={r} className="rounded px-1.5 py-0.5 font-medium text-foreground">
                 {RI[r]}×{tradeOffer.want[r]}
               </span>
             ))}
