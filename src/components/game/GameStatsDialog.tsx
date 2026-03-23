@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, Trophy, Swords, Route, Home, Building2, Dice5, ArrowRightLeft, ShieldAlert, Scroll } from 'lucide-react';
 import { useGameStore } from '@/stores/gameStore';
 import { ALL_RESOURCES, type ResourceType } from '@/engine/types';
 import * as Engine from '@/engine/game';
@@ -16,12 +16,9 @@ export function GameStatsDialog() {
 
   if (!state || state.phase !== 'finished') return null;
 
-  // Handle older games that may not have stats
   const hasStats = state.stats && state.stats.length > 0;
-
   const players = state.players;
 
-  // Compute most common dice roll per player
   const mostCommonRoll = (rolls: number[]) => {
     if (!rolls || rolls.length === 0) return '—';
     const counts: Record<number, number> = {};
@@ -46,6 +43,13 @@ export function GameStatsDialog() {
     return Object.values(state.stats[pid].resourcesTraded).reduce((a, b) => a + b, 0);
   };
 
+  // Sort players: winner first, then by VP descending
+  const sortedPlayers = [...players].sort((a, b) => {
+    if (state.winner === a.id) return -1;
+    if (state.winner === b.id) return 1;
+    return Engine.getVictoryPoints(state, b.id) - Engine.getVictoryPoints(state, a.id);
+  });
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -61,98 +65,145 @@ export function GameStatsDialog() {
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {players.map(p => {
+        <div className="space-y-3">
+          {sortedPlayers.map((p, rank) => {
             const vp = Engine.getVictoryPoints(state, p.id);
             const isWinner = state.winner === p.id;
             const stats = hasStats ? state.stats[p.id] : null;
+            const vpCards = p.devCards.filter(c => c === 'victory_point').length;
+
+            // Count buildings
+            let settlements = 0, cities = 0;
+            for (const v of Object.values(state.vertices)) {
+              if (v.building?.player === p.id) {
+                if (v.building.type === 'city') cities++;
+                else settlements++;
+              }
+            }
+            let roads = 0;
+            for (const e of Object.values(state.edges)) {
+              if (e.road?.player === p.id) roads++;
+            }
 
             return (
               <div
                 key={p.id}
-                className={`rounded-lg border p-3 space-y-2 ${isWinner ? 'border-yellow-500/50 bg-yellow-500/5' : 'border-border'}`}
+                className={`rounded-lg border p-3 space-y-3 ${isWinner ? 'border-yellow-500/60 bg-yellow-500/5 ring-1 ring-yellow-500/20' : 'border-border'}`}
               >
-                {/* Player header */}
+                {/* Header */}
                 <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 rounded-full" style={{ backgroundColor: p.color }} />
+                  <span className="text-sm font-bold text-muted-foreground">#{rank + 1}</span>
+                  <div className="w-4 h-4 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
                   <span className="font-bold text-foreground">{p.name}</span>
-                  {isWinner && <span className="text-yellow-500 text-sm">🏆 Winner</span>}
-                  <span className="ml-auto text-sm text-muted-foreground">{vp} VP</span>
+                  {isWinner && <Trophy className="h-4 w-4 text-yellow-500" />}
+                  {p.resigned && <span className="text-xs text-destructive">(resigned)</span>}
+                  <span className="ml-auto font-bold text-foreground">{vp} VP</span>
+                </div>
+
+                {/* VP Breakdown */}
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <span className="bg-secondary/50 rounded px-2 py-0.5 text-foreground">
+                    <Home className="h-3 w-3 inline mr-0.5" /> {settlements} settlements
+                  </span>
+                  <span className="bg-secondary/50 rounded px-2 py-0.5 text-foreground">
+                    <Building2 className="h-3 w-3 inline mr-0.5" /> {cities} cities
+                  </span>
+                  {vpCards > 0 && (
+                    <span className="bg-purple-500/15 text-purple-300 rounded px-2 py-0.5">
+                      🃏 {vpCards} secret VP card{vpCards > 1 ? 's' : ''}
+                    </span>
+                  )}
+                  {p.hasLongestRoad && (
+                    <span className="bg-blue-500/15 text-blue-300 rounded px-2 py-0.5">
+                      <Route className="h-3 w-3 inline mr-0.5" /> Longest Road ({p.longestRoadLength})
+                    </span>
+                  )}
+                  {p.hasLargestArmy && (
+                    <span className="bg-red-500/15 text-red-300 rounded px-2 py-0.5">
+                      <Swords className="h-3 w-3 inline mr-0.5" /> Largest Army ({p.knightsPlayed})
+                    </span>
+                  )}
                 </div>
 
                 {stats ? (
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                    {/* Resources received */}
-                    <div className="col-span-2 font-medium text-muted-foreground mt-1">Resources Received ({totalReceived(p.id)} total)</div>
-                    <div className="col-span-2 flex gap-3 flex-wrap">
-                      {ALL_RESOURCES.map(r => (
-                        <span key={r} className="flex items-center gap-0.5">
-                          {RES_ICON[r]} <span className="text-foreground">{stats.resourcesReceived[r]}</span>
-                        </span>
-                      ))}
+                  <div className="space-y-2">
+                    {/* Resources received grid */}
+                    <div className="bg-secondary/20 rounded-md p-2">
+                      <div className="text-[11px] font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
+                        Resources Collected ({totalReceived(p.id)} total)
+                      </div>
+                      <div className="flex gap-3">
+                        {ALL_RESOURCES.map(r => (
+                          <div key={r} className="flex flex-col items-center">
+                            <span className="text-sm">{RES_ICON[r]}</span>
+                            <span className="text-xs font-bold text-foreground">{stats.resourcesReceived[r]}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
 
-                    {/* Resources traded away */}
-                    {totalTraded(p.id) > 0 && (
-                      <>
-                        <div className="col-span-2 font-medium text-muted-foreground mt-1">Traded Away ({totalTraded(p.id)} total)</div>
-                        <div className="col-span-2 flex gap-3 flex-wrap">
-                          {ALL_RESOURCES.filter(r => stats.resourcesTraded[r] > 0).map(r => (
-                            <span key={r} className="flex items-center gap-0.5">
-                              {RES_ICON[r]} <span className="text-foreground">{stats.resourcesTraded[r]}</span>
-                            </span>
-                          ))}
-                        </div>
-                      </>
-                    )}
+                    {/* Compact stats grid */}
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                      <div className="flex items-center gap-1.5 text-muted-foreground">
+                        <Route className="h-3 w-3" /> Roads Built
+                      </div>
+                      <div className="text-foreground font-medium">{stats.roadsBuilt}</div>
 
-                    {/* Resources discarded */}
-                    {totalDiscarded(p.id) > 0 && (
-                      <>
-                        <div className="col-span-2 font-medium text-muted-foreground mt-1">Discarded to Robber ({totalDiscarded(p.id)} total)</div>
-                        <div className="col-span-2 flex gap-3 flex-wrap">
-                          {ALL_RESOURCES.filter(r => stats.resourcesDiscarded[r] > 0).map(r => (
-                            <span key={r} className="flex items-center gap-0.5">
-                              {RES_ICON[r]} <span className="text-foreground">{stats.resourcesDiscarded[r]}</span>
-                            </span>
-                          ))}
-                        </div>
-                      </>
-                    )}
+                      <div className="flex items-center gap-1.5 text-muted-foreground">
+                        <Dice5 className="h-3 w-3" /> Dice Rolls
+                      </div>
+                      <div className="text-foreground font-medium">
+                        {stats.diceRolls.length} — fav: {mostCommonRoll(stats.diceRolls)}
+                      </div>
 
-                    {/* Dice */}
-                    <div className="text-muted-foreground">🎲 Dice Rolls</div>
-                    <div className="text-foreground">{stats.diceRolls.length} rolls — most common: {mostCommonRoll(stats.diceRolls)}</div>
+                      {totalTraded(p.id) > 0 && (
+                        <>
+                          <div className="flex items-center gap-1.5 text-muted-foreground">
+                            <ArrowRightLeft className="h-3 w-3" /> Traded Away
+                          </div>
+                          <div className="text-foreground font-medium">
+                            {totalTraded(p.id)} resources
+                          </div>
+                        </>
+                      )}
 
-                    {/* Buildings */}
-                    <div className="text-muted-foreground">🏗️ Built</div>
-                    <div className="text-foreground">
-                      {stats.roadsBuilt} roads, {stats.settlementsBuilt} settlements, {stats.citiesBuilt} cities
+                      {totalDiscarded(p.id) > 0 && (
+                        <>
+                          <div className="flex items-center gap-1.5 text-muted-foreground">
+                            <ShieldAlert className="h-3 w-3" /> Discarded
+                          </div>
+                          <div className="text-foreground font-medium">
+                            {totalDiscarded(p.id)} resources
+                          </div>
+                        </>
+                      )}
+
+                      {(stats.resourcesStolen > 0 || stats.resourcesStolenFrom > 0) && (
+                        <>
+                          <div className="flex items-center gap-1.5 text-muted-foreground">
+                            🦹 Robber
+                          </div>
+                          <div className="text-foreground font-medium">
+                            Stole {stats.resourcesStolen}× · Lost {stats.resourcesStolenFrom}×
+                          </div>
+                        </>
+                      )}
+
+                      {stats.devCardsBought > 0 && (
+                        <>
+                          <div className="flex items-center gap-1.5 text-muted-foreground">
+                            <Scroll className="h-3 w-3" /> Dev Cards
+                          </div>
+                          <div className="text-foreground font-medium">
+                            {stats.devCardsBought} bought · {stats.knightsPlayed} knights
+                            {stats.monopolyGains > 0 && ` · ${stats.monopolyGains} monopoly gains`}
+                          </div>
+                        </>
+                      )}
                     </div>
-
-                    {/* Steals */}
-                    {(stats.resourcesStolen > 0 || stats.resourcesStolenFrom > 0) && (
-                      <>
-                        <div className="text-muted-foreground">🦹 Robber</div>
-                        <div className="text-foreground">
-                          Stole {stats.resourcesStolen}× · Robbed {stats.resourcesStolenFrom}×
-                        </div>
-                      </>
-                    )}
-
-                    {/* Dev cards */}
-                    {stats.devCardsBought > 0 && (
-                      <>
-                        <div className="text-muted-foreground">🃏 Dev Cards</div>
-                        <div className="text-foreground">
-                          {stats.devCardsBought} bought · {stats.knightsPlayed} knights
-                          {stats.monopolyGains > 0 && ` · ${stats.monopolyGains} monopoly gains`}
-                        </div>
-                      </>
-                    )}
                   </div>
                 ) : (
-                  <div className="text-sm text-muted-foreground italic">Stats not available for this game</div>
+                  <div className="text-xs text-muted-foreground italic">Stats not available</div>
                 )}
               </div>
             );
