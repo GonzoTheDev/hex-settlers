@@ -889,7 +889,7 @@ interface GameStore {
       const recentPings = pingTimestamps.filter(t => now - t < 5000);
       if (pingCooldownUntil > now) return; // in cooldown
       if (recentPings.length >= 10) {
-        pingCooldownUntil = now + 10000;
+        pingCooldownUntil = now + 5000;
         return;
       }
       pingTimestamps = [...recentPings, now];
