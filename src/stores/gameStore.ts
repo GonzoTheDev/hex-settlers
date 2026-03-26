@@ -366,6 +366,7 @@ interface GameStore {
       set({ state: ns, ...dm });
       get().session?.send('state_update', ns);
       handleFinishedGame(ns);
+      scheduleAiTurn();
     }
   };
 
