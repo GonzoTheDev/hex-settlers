@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { BarChart3, Trophy, Swords, Route, Home, Building2, Dice5, ArrowRightLeft, ShieldAlert, Scroll } from 'lucide-react';
+import { BarChart3, Trophy, Swords, Route, Home, Building2, Dice5, ArrowRightLeft, ShieldAlert, Scroll, TrendingUp, TrendingDown } from 'lucide-react';
 import { useGameStore } from '@/stores/gameStore';
 import { ALL_RESOURCES, type ResourceType } from '@/engine/types';
 import * as Engine from '@/engine/game';
@@ -12,6 +12,8 @@ const RES_ICON: Record<string, string> = {
 
 export function GameStatsDialog() {
   const state = useGameStore(s => s.state);
+  const eloChanges = useGameStore(s => s.eloChanges);
+  const playerAuthIds = useGameStore(s => s.playerAuthIds);
   const [open, setOpen] = useState(false);
 
   if (!state || state.phase !== 'finished') return null;
@@ -43,6 +45,13 @@ export function GameStatsDialog() {
     return Object.values(state.stats[pid].resourcesTraded).reduce((a, b) => a + b, 0);
   };
 
+  const getEloChange = (playerId: number): number | null => {
+    if (!eloChanges) return null;
+    const authId = playerAuthIds[playerId];
+    if (!authId) return null;
+    return eloChanges[authId] ?? null;
+  };
+
   // Sort players: winner first, then by VP descending
   const sortedPlayers = [...players].sort((a, b) => {
     if (state.winner === a.id) return -1;
@@ -71,6 +80,7 @@ export function GameStatsDialog() {
             const isWinner = state.winner === p.id;
             const stats = hasStats ? state.stats[p.id] : null;
             const vpCards = p.devCards.filter(c => c === 'victory_point').length;
+            const eloDelta = getEloChange(p.id);
 
             // Count buildings
             let settlements = 0, cities = 0;
@@ -98,6 +108,12 @@ export function GameStatsDialog() {
                   {isWinner && <Trophy className="h-4 w-4 text-yellow-500" />}
                   {p.resigned && <span className="text-xs text-destructive">(resigned)</span>}
                   <span className="ml-auto font-bold text-foreground">{vp} VP</span>
+                  {eloDelta !== null && (
+                    <span className={`flex items-center gap-0.5 text-xs font-bold ${eloDelta >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                      {eloDelta >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                      {eloDelta >= 0 ? '+' : ''}{eloDelta}
+                    </span>
+                  )}
                 </div>
 
                 {/* VP Breakdown */}
