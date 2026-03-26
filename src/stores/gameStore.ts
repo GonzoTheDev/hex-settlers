@@ -93,13 +93,15 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
         'apikey': SUPABASE_KEY,
         'Authorization': `Bearer ${SUPABASE_KEY}`,
       },
-      body: JSON.stringify({ players, winnerUserId }),
+      body: JSON.stringify({ players, winnerUserId, mapSize: state.mapSize }),
     });
     const result = await res.json();
     console.log('[Elo] update-elo response:', res.status, result);
+    if (result.eloChanges) return result.eloChanges as Record<string, number>;
   } catch (e) {
     console.warn('[Elo] Elo update failed:', e);
   }
+  return undefined;
 }
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
