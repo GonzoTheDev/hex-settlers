@@ -182,7 +182,46 @@ function PublicLobbyBrowser({ onJoin }: { onJoin: (code: string, name: string) =
   );
 }
 
-const Lobby = () => {
+function AiPlayerAdder() {
+  const store = useGameStore();
+  const [showPicker, setShowPicker] = useState(false);
+  const difficulties: { label: string; value: AiDifficulty; emoji: string }[] = [
+    { label: 'Easy', value: 'easy', emoji: '🟢' },
+    { label: 'Medium', value: 'medium', emoji: '🟡' },
+    { label: 'Hard', value: 'hard', emoji: '🔴' },
+  ];
+
+  if (!showPicker) {
+    return (
+      <Button variant="outline" size="sm" className="w-full" onClick={() => setShowPicker(true)}>
+        🤖 Add AI Player
+      </Button>
+    );
+  }
+
+  return (
+    <div className="flex gap-1.5">
+      {difficulties.map(d => (
+        <Button
+          key={d.value}
+          variant="outline"
+          size="sm"
+          className="flex-1 text-xs"
+          onClick={() => {
+            store.addAiPlayer(d.value);
+            setShowPicker(false);
+          }}
+        >
+          {d.emoji} {d.label}
+        </Button>
+      ))}
+      <Button variant="ghost" size="sm" className="text-xs px-2" onClick={() => setShowPicker(false)}>
+        ✕
+      </Button>
+    </div>
+  );
+}
+
   const [searchParams] = useSearchParams();
   const initialCode = searchParams.get('code') || '';
   
