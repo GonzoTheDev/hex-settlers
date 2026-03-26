@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { TrendingUp, TrendingDown, Trophy, Clock } from 'lucide-react';
 
 const getEloTier = (elo: number) => {
   if (elo >= 1800) return { name: 'Master', color: 'text-amber-400', icon: '👑' };
@@ -16,6 +17,94 @@ const getEloTier = (elo: number) => {
   return { name: 'Bronze', color: 'text-amber-700', icon: '🥉' };
 };
 
+interface GameHistoryEntry {
+  id: string;
+  played_at: string;
+  placement: number;
+  player_count: number;
+  elo_before: number;
+  elo_after: number;
+  elo_change: number;
+  is_winner: boolean;
+  map_size: string | null;
+}
+
+function GameHistoryTab({ userId }: { userId: string }) {
+  const [games, setGames] = useState<GameHistoryEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchHistory = async () => {
+      const { data, error } = await supabase
+        .from('game_history')
+        .select('*')
+        .eq('user_id', userId)
+        .order('played_at', { ascending: false })
+        .limit(50);
+      if (!error && data) setGames(data as any);
+      setLoading(false);
+    };
+    fetchHistory();
+  }, [userId]);
+
+  if (loading) return <p className="text-sm text-muted-foreground text-center py-4">Loading…</p>;
+  if (games.length === 0) return <p className="text-sm text-muted-foreground text-center py-4">No ranked games played yet.</p>;
+
+  return (
+    <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+      {games.map(g => {
+        const date = new Date(g.played_at);
+        const timeAgo = getTimeAgo(date);
+        return (
+          <div key={g.id} className="flex items-center gap-3 bg-secondary/30 rounded-lg px-3 py-2">
+            <div className="flex-shrink-0">
+              {g.is_winner ? (
+                <Trophy className="h-4 w-4 text-yellow-500" />
+              ) : (
+                <span className="text-sm text-muted-foreground font-bold">#{g.placement}</span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-foreground">
+                  {g.is_winner ? '🏆 Victory' : `#${g.placement} of ${g.player_count}`}
+                </span>
+                {g.map_size && (
+                  <span className="text-[10px] bg-secondary/60 text-muted-foreground rounded px-1.5 py-0.5 uppercase">{g.map_size}</span>
+                )}
+              </div>
+              <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                <Clock className="h-3 w-3" />
+                {timeAgo}
+              </div>
+            </div>
+            <div className="flex flex-col items-end">
+              <span className={`flex items-center gap-0.5 text-sm font-bold ${g.elo_change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                {g.elo_change >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+                {g.elo_change >= 0 ? '+' : ''}{g.elo_change}
+              </span>
+              <span className="text-[10px] text-muted-foreground">{g.elo_before} → {g.elo_after}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function getTimeAgo(date: Date): string {
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return date.toLocaleDateString();
+}
+
 const Profile = () => {
   const { user, profile, loading, signOut, refreshProfile } = useAuth();
   const navigate = useNavigate();
@@ -24,6 +113,7 @@ const Profile = () => {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [initialized, setInitialized] = useState(false);
+  const [tab, setTab] = useState<'stats' | 'history'>('stats');
 
   if (loading) {
     return (
@@ -170,40 +260,62 @@ const Profile = () => {
               </div>
             )}
 
-            {/* Stats */}
-            <div className="grid grid-cols-4 gap-3 text-center">
-              <div className="bg-secondary/50 rounded-lg p-3">
-                <p className="text-2xl font-black text-foreground">{profile?.games_played ?? 0}</p>
-                <p className="text-xs text-muted-foreground">Games</p>
-              </div>
-              <div className="bg-secondary/50 rounded-lg p-3">
-                <p className="text-2xl font-black text-foreground">{profile?.games_won ?? 0}</p>
-                <p className="text-xs text-muted-foreground">Wins</p>
-              </div>
-              <div className="bg-secondary/50 rounded-lg p-3">
-                <p className="text-2xl font-black text-foreground">{profile?.losses ?? 0}</p>
-                <p className="text-xs text-muted-foreground">Losses</p>
-              </div>
-              <div className="bg-secondary/50 rounded-lg p-3">
-                <p className="text-2xl font-black text-foreground">{winRate}%</p>
-                <p className="text-xs text-muted-foreground">Win Rate</p>
-              </div>
+            {/* Tab switcher */}
+            <div className="flex rounded-lg bg-secondary/30 p-1">
+              <button
+                onClick={() => setTab('stats')}
+                className={`flex-1 text-sm font-medium rounded-md py-1.5 transition-colors ${tab === 'stats' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                📊 Stats
+              </button>
+              <button
+                onClick={() => setTab('history')}
+                className={`flex-1 text-sm font-medium rounded-md py-1.5 transition-colors ${tab === 'history' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                📜 Game History
+              </button>
             </div>
 
-            {/* Edit username */}
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-card-foreground">Username</label>
-              <div className="flex gap-2">
-                <Input
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Your username"
-                />
-                <Button onClick={handleSave} disabled={saving}>
-                  {saving ? '…' : 'Save'}
-                </Button>
-              </div>
-            </div>
+            {tab === 'stats' ? (
+              <>
+                {/* Stats */}
+                <div className="grid grid-cols-4 gap-3 text-center">
+                  <div className="bg-secondary/50 rounded-lg p-3">
+                    <p className="text-2xl font-black text-foreground">{profile?.games_played ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">Games</p>
+                  </div>
+                  <div className="bg-secondary/50 rounded-lg p-3">
+                    <p className="text-2xl font-black text-foreground">{profile?.games_won ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">Wins</p>
+                  </div>
+                  <div className="bg-secondary/50 rounded-lg p-3">
+                    <p className="text-2xl font-black text-foreground">{profile?.losses ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">Losses</p>
+                  </div>
+                  <div className="bg-secondary/50 rounded-lg p-3">
+                    <p className="text-2xl font-black text-foreground">{winRate}%</p>
+                    <p className="text-xs text-muted-foreground">Win Rate</p>
+                  </div>
+                </div>
+
+                {/* Edit username */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-card-foreground">Username</label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="Your username"
+                    />
+                    <Button onClick={handleSave} disabled={saving}>
+                      {saving ? '…' : 'Save'}
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <GameHistoryTab userId={user.id} />
+            )}
 
             <div className="flex flex-col gap-2">
               <Button onClick={() => navigate('/lobby')} className="w-full" size="lg">

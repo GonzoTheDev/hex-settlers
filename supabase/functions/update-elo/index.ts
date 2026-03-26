@@ -15,33 +15,24 @@ function expectedScore(playerElo: number, opponentElo: number): number {
   return 1 / (1 + Math.pow(10, (opponentElo - playerElo) / 400));
 }
 
-/**
- * Calculate Elo changes for a multiplayer game based on finishing placement.
- * Players are compared pairwise: each pair produces a win/loss based on relative placement.
- * The winner (placement 1) beats everyone, last place loses to everyone.
- */
 function calculatePlacementElo(
   players: { userId: string; elo: number; placement: number }[]
 ): Record<string, number> {
   const changes: Record<string, number> = {};
   for (const p of players) changes[p.userId] = 0;
 
-  // Pairwise comparison
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
       const a = players[i];
       const b = players[j];
-      // Lower placement number = better (1st place = 1)
       const aWon = a.placement < b.placement;
       const bWon = b.placement < a.placement;
-      // If same placement (tie), score = 0.5 each
       const aScore = aWon ? 1 : bWon ? 0 : 0.5;
       const bScore = 1 - aScore;
 
       const eA = expectedScore(a.elo, b.elo);
       const eB = 1 - eA;
 
-      // Scale K by number of opponents to keep total change reasonable
       const k = K / (players.length - 1);
       changes[a.userId] += Math.round(k * (aScore - eA));
       changes[b.userId] += Math.round(k * (bScore - eB));
@@ -57,9 +48,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     console.log('[update-elo] Received body:', JSON.stringify(body));
-    const { players, winnerUserId } = body;
-    // players: Array<{ userId: string, placement: number }>
-    // winnerUserId: string (the user who won)
+    const { players, winnerUserId, mapSize } = body;
 
     if (!players || !Array.isArray(players) || players.length < 2) {
       return json({ error: "Need at least 2 players" }, 400);
@@ -70,7 +59,6 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Fetch current Elo for all players
     const userIds = players.map((p: any) => p.userId);
     const { data: profiles, error: fetchError } = await supabase
       .from("profiles")
@@ -81,7 +69,6 @@ Deno.serve(async (req) => {
       return json({ error: "Failed to fetch profiles", details: fetchError }, 500);
     }
 
-    // Build player data with current Elo
     const playerData = players
       .map((p: any) => {
         const profile = profiles.find((pr: any) => pr.id === p.userId);
@@ -96,7 +83,7 @@ Deno.serve(async (req) => {
       return json({ error: "No valid players found" }, 400);
     }
 
-    // If only 1 valid player, do a simple stat update with small Elo change
+    // Solo player path
     if (playerData.length === 1) {
       const p = playerData[0];
       const profile = profiles.find((pr: any) => pr.id === p.userId)!;
@@ -110,6 +97,19 @@ Deno.serve(async (req) => {
         losses: profile.losses + (isWinner ? 0 : 1),
         updated_at: new Date().toISOString(),
       }).eq("id", p.userId);
+
+      // Record game history
+      await supabase.from("game_history").insert({
+        user_id: p.userId,
+        placement: p.placement,
+        player_count: players.length,
+        elo_before: profile.elo,
+        elo_after: newElo,
+        elo_change: eloChange,
+        is_winner: isWinner,
+        map_size: mapSize || null,
+      });
+
       console.log('[update-elo] Solo update:', p.userId, profile.elo, '->', newElo);
       return json({ success: true, eloChanges: { [p.userId]: eloChange } });
     }
@@ -117,11 +117,12 @@ Deno.serve(async (req) => {
     const eloChanges = calculatePlacementElo(playerData);
     console.log('[update-elo] eloChanges:', JSON.stringify(eloChanges));
 
-    // Update each player's profile
     const updates = [];
+    const historyInserts = [];
     for (const p of playerData) {
       const profile = profiles.find((pr: any) => pr.id === p.userId)!;
-      const newElo = Math.max(0, profile.elo + (eloChanges[p.userId] || 0));
+      const change = eloChanges[p.userId] || 0;
+      const newElo = Math.max(0, profile.elo + change);
       const isWinner = p.userId === winnerUserId;
 
       updates.push(
@@ -136,9 +137,21 @@ Deno.serve(async (req) => {
           })
           .eq("id", p.userId)
       );
+
+      historyInserts.push({
+        user_id: p.userId,
+        placement: p.placement,
+        player_count: playerData.length,
+        elo_before: profile.elo,
+        elo_after: newElo,
+        elo_change: change,
+        is_winner: isWinner,
+        map_size: mapSize || null,
+      });
     }
 
     await Promise.all(updates);
+    await supabase.from("game_history").insert(historyInserts);
 
     return json({ success: true, eloChanges });
   } catch (e) {

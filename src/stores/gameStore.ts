@@ -11,11 +11,11 @@ import { getVictoryPoints } from '../engine/game';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number, string>) {
+async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number, string>): Promise<Record<string, number> | undefined> {
   // Build placement list: winner is 1st, then rank others by VP descending
   const winnerId = state.winner;
   console.log('[Elo] updateEloAfterGame called. winnerId:', winnerId, 'playerAuthIds:', playerAuthIds);
-  if (winnerId === null || winnerId === undefined) return;
+  if (winnerId === null || winnerId === undefined) return undefined;
 
   // Include resigned players so ranked stats/elo still update when a match ends by resignations
   // Order: winner first, then active players, then resigned players; each group by VP desc
@@ -68,7 +68,20 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
       })
       .eq('id', userId);
     console.log('[Elo] Solo update result:', error ? error : `elo ${profile.elo} -> ${newElo}`);
-    return;
+
+    // Record game history
+    await supabase.from('game_history').insert({
+      user_id: userId,
+      placement: players[0].placement,
+      player_count: sorted.length,
+      elo_before: profile.elo,
+      elo_after: newElo,
+      elo_change: eloChange,
+      is_winner: isWinner,
+      map_size: state.mapSize || null,
+    } as any);
+
+    return { [userId]: eloChange };
   }
 
   try {
@@ -80,13 +93,15 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
         'apikey': SUPABASE_KEY,
         'Authorization': `Bearer ${SUPABASE_KEY}`,
       },
-      body: JSON.stringify({ players, winnerUserId }),
+      body: JSON.stringify({ players, winnerUserId, mapSize: state.mapSize }),
     });
     const result = await res.json();
     console.log('[Elo] update-elo response:', res.status, result);
+    if (result.eloChanges) return result.eloChanges as Record<string, number>;
   } catch (e) {
     console.warn('[Elo] Elo update failed:', e);
   }
+  return undefined;
 }
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
@@ -129,6 +144,7 @@ interface GameStore {
   isRanked: boolean;
   playerAuthIds: Record<number, string>;
   hideNumbers: boolean;
+  eloChanges: Record<string, number> | null; // authId -> elo delta
   aiPlayers: Record<number, AiDifficulty>; // playerIndex -> difficulty
   addAiPlayer: (difficulty: AiDifficulty) => void;
   removeAiPlayer: (index: number) => void;
@@ -224,7 +240,13 @@ interface GameStore {
     console.log('[Elo] Host: Game finished. isRanked:', isRanked, 'winner:', state.winner, 'playerAuthIds:', playerAuthIds);
     if (isRanked && state.winner !== null && state.winner !== undefined) {
       get().session?.send('elo_update_info', { playerAuthIds, isRanked });
-      void updateEloAfterGame(state, playerAuthIds);
+      updateEloAfterGame(state, playerAuthIds).then(changes => {
+        if (changes) {
+          set({ eloChanges: changes });
+          // Broadcast elo changes to clients
+          get().session?.send('elo_changes', changes);
+        }
+      });
     }
   };
 
@@ -484,6 +506,8 @@ interface GameStore {
         setTimeout(() => {
           set(s => ({ pings: s.pings.filter(p => p.id !== ping.id) }));
         }, 1500);
+      } else if (type === 'elo_changes') {
+        set({ eloChanges: data as Record<string, number> });
       }
     }
 
@@ -515,6 +539,7 @@ interface GameStore {
     isRanked: false,
     playerAuthIds: {} as Record<number, string>,
     hideNumbers: false,
+    eloChanges: null as Record<string, number> | null,
     aiPlayers: {} as Record<number, AiDifficulty>,
 
     addAiPlayer: (difficulty) => {
@@ -653,7 +678,7 @@ interface GameStore {
     leaveRoom: () => {
       if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
       get().session?.disconnect();
-      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {}, awaitingReconnect: false, aiPlayers: {} });
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {}, awaitingReconnect: false, aiPlayers: {}, eloChanges: null });
     },
 
     voteMap: (vote) => {
