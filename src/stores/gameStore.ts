@@ -240,7 +240,13 @@ interface GameStore {
     console.log('[Elo] Host: Game finished. isRanked:', isRanked, 'winner:', state.winner, 'playerAuthIds:', playerAuthIds);
     if (isRanked && state.winner !== null && state.winner !== undefined) {
       get().session?.send('elo_update_info', { playerAuthIds, isRanked });
-      void updateEloAfterGame(state, playerAuthIds);
+      updateEloAfterGame(state, playerAuthIds).then(changes => {
+        if (changes) {
+          set({ eloChanges: changes });
+          // Broadcast elo changes to clients
+          get().session?.send('elo_changes', changes);
+        }
+      });
     }
   };
 
