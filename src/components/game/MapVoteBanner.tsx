@@ -6,11 +6,14 @@ export function MapVoteBanner() {
   const voteMap = useGameStore(s => s.voteMap);
   const networkMode = useGameStore(s => s.networkMode);
   const localPlayerId = useGameStore(s => s.localPlayerId);
+  const aiPlayers = useGameStore(s => s.aiPlayers);
 
   if (!state || state.phase !== 'map_vote') return null;
 
-  const totalPlayers = state.players.length;
-  const votedCount = Object.keys(state.mapVotes).length;
+  const aiIds = new Set(Object.keys(aiPlayers).map(Number));
+  const humanPlayers = state.players.filter(p => !aiIds.has(p.id));
+  const totalPlayers = humanPlayers.length;
+  const votedCount = humanPlayers.filter(p => state.mapVotes[p.id] !== undefined).length;
 
   // Determine which player should vote next in local mode
   const nextVoter = networkMode === 'local'
