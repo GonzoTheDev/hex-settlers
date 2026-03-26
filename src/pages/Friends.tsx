@@ -277,7 +277,7 @@ const Friends = () => {
                   <p className="text-center text-muted-foreground py-4">No friends yet. Add some!</p>
                 ) : (
                   friends.map(friend => (
-                    <div key={friend.id} className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary/50">
+                    <div key={friend.id} className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-secondary/50 cursor-pointer" onClick={() => navigate(`/player/${friend.id}`)}>
                       <Avatar className="w-9 h-9 border border-border">
                         <AvatarImage src={friend.avatar_url ?? undefined} />
                         <AvatarFallback className="text-xs bg-primary text-primary-foreground">

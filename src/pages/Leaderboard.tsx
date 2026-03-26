@@ -108,7 +108,8 @@ const Leaderboard = () => {
                 return (
                   <div
                     key={entry.id}
-                    className={`flex items-center gap-3 p-3 rounded-lg transition-colors ${isMe ? 'bg-primary/10 border border-primary/30' : 'hover:bg-secondary/50'}`}
+                    onClick={() => navigate(`/player/${entry.id}`)}
+                    className={`flex items-center gap-3 p-3 rounded-lg transition-colors cursor-pointer ${isMe ? 'bg-primary/10 border border-primary/30' : 'hover:bg-secondary/50'}`}
                   >
                     <span className="w-10 text-center font-bold text-lg">
                       {getRankEmoji(i)}
