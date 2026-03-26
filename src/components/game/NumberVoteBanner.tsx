@@ -16,7 +16,7 @@ export function NumberVoteBanner() {
   const votedCount = humanPlayers.filter(p => state.numberVotes[p.id] !== undefined).length;
 
   const nextVoter = networkMode === 'local'
-    ? state.players.find(p => state.numberVotes[p.id] === undefined)
+    ? humanPlayers.find(p => state.numberVotes[p.id] === undefined)
     : null;
 
   const hasVoted = networkMode === 'local'
