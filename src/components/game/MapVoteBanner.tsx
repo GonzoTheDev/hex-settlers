@@ -17,7 +17,7 @@ export function MapVoteBanner() {
 
   // Determine which player should vote next in local mode
   const nextVoter = networkMode === 'local'
-    ? state.players.find(p => state.mapVotes[p.id] === undefined)
+    ? humanPlayers.find(p => state.mapVotes[p.id] === undefined)
     : null;
 
   const hasVoted = networkMode === 'local'
