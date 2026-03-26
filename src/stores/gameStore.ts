@@ -290,10 +290,11 @@ interface GameStore {
 
     switch (intent.action) {
       case 'voteMap':
-        ns = Engine.voteMap(state, pid, intent.vote);
+        ns = Engine.voteMap(state, pid, intent.vote, new Set(Object.keys(get().aiPlayers).map(Number)));
         break;
       case 'voteNumbers':
-        ns = Engine.voteNumbers(state, pid, intent.vote);
+        ns = Engine.voteNumbers(state, pid, intent.vote, new Set(Object.keys(get().aiPlayers).map(Number)));
+        break;
         break;
       case 'rollDice':
         if (state.currentPlayer === pid && state.phase === 'roll') ns = Engine.rollDice(state);
