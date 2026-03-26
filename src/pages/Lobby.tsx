@@ -334,13 +334,23 @@ const Lobby = () => {
                 const isMe = store.networkMode === 'host' ? i === 0 : p.clientId === store.clientId;
                 const isAi = !!(p as any).isAi;
                 const aiDiff = (p as any).aiDifficulty as AiDifficulty | undefined;
+                const isHost = store.networkMode === 'host';
                 return (
                   <div key={i} className="bg-secondary/50 rounded-lg p-2.5 space-y-1.5">
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />
-                      <span className="text-sm font-medium text-card-foreground">
-                        {isAi && '🤖 '}{p.name}
-                      </span>
+                      {isAi && isHost ? (
+                        <input
+                          className="text-sm font-medium text-card-foreground bg-transparent border-b border-transparent hover:border-muted-foreground/30 focus:border-accent focus:outline-none w-28"
+                          defaultValue={p.name}
+                          onBlur={(e) => store.setAiPlayerName(i, e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                        />
+                      ) : (
+                        <span className="text-sm font-medium text-card-foreground">
+                          {isAi && '🤖 '}{p.name}
+                        </span>
+                      )}
                       {isAi && aiDiff && (
                         <span className={`text-xs px-1.5 py-0.5 rounded ${
                           aiDiff === 'easy' ? 'bg-green-500/20 text-green-300' :
@@ -351,7 +361,7 @@ const Lobby = () => {
                         </span>
                       )}
                       {i === 0 && <span className="text-xs text-muted-foreground ml-auto">👑 Host</span>}
-                      {isAi && store.networkMode === 'host' && (
+                      {isAi && isHost && (
                         <button
                           onClick={() => store.removeAiPlayer(i)}
                           className="ml-auto text-xs text-destructive hover:text-destructive/80 cursor-pointer"
@@ -361,7 +371,7 @@ const Lobby = () => {
                         </button>
                       )}
                     </div>
-                    {isMe && !isAi && (
+                    {(isMe || (isAi && isHost)) && (
                       <ColorPicker
                         selected={p.color}
                         taken={takenLobbyColors}

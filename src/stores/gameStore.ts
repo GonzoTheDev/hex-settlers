@@ -132,6 +132,7 @@ interface GameStore {
   aiPlayers: Record<number, AiDifficulty>; // playerIndex -> difficulty
   addAiPlayer: (difficulty: AiDifficulty) => void;
   removeAiPlayer: (index: number) => void;
+  setAiPlayerName: (index: number, name: string) => void;
   setIsRanked: (ranked: boolean) => void;
   setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
@@ -251,22 +252,10 @@ interface GameStore {
       }
     }
 
-    // AI votes during map_vote / number_vote
-    if (state.phase === 'map_vote' || state.phase === 'number_vote') {
-      const votes = state.phase === 'map_vote' ? state.mapVotes : state.numberVotes;
-      const aiVoter = state.players.find(p => aiPlayers[p.id] !== undefined && votes[p.id] === undefined);
-      if (aiVoter) {
-        const diff = aiPlayers[aiVoter.id];
-        aiTimeout = setTimeout(() => {
-          const s = get().state;
-          if (!s) return;
-          const ns = aiStep(s, diff);
-          if (ns) applyAiState(ns);
-        }, getAiDelay(diff));
-        return;
-      }
-    }
+    // AI does NOT vote during map_vote / number_vote — they auto-vote via engine
+    // So skip scheduling for vote phases entirely
 
+    if (state.phase === 'map_vote' || state.phase === 'number_vote') return;
     if (difficulty === undefined) return;
 
     aiTimeout = setTimeout(() => {
@@ -302,10 +291,11 @@ interface GameStore {
 
     switch (intent.action) {
       case 'voteMap':
-        ns = Engine.voteMap(state, pid, intent.vote);
+        ns = Engine.voteMap(state, pid, intent.vote, new Set(Object.keys(get().aiPlayers).map(Number)));
         break;
       case 'voteNumbers':
-        ns = Engine.voteNumbers(state, pid, intent.vote);
+        ns = Engine.voteNumbers(state, pid, intent.vote, new Set(Object.keys(get().aiPlayers).map(Number)));
+        break;
         break;
       case 'rollDice':
         if (state.currentPlayer === pid && state.phase === 'roll') ns = Engine.rollDice(state);
@@ -556,6 +546,16 @@ interface GameStore {
       get().session?.send('lobby_update', updated);
     },
 
+    setAiPlayerName: (index, name) => {
+      const { lobbyPlayers, networkMode } = get();
+      if (networkMode !== 'host' || !lobbyPlayers[index]?.isAi) return;
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const updated = lobbyPlayers.map((p, i) => i === index ? { ...p, name: trimmed } : p);
+      set({ lobbyPlayers: updated });
+      get().session?.send('lobby_update', updated);
+    },
+
     setIsRanked: (ranked) => set({ isRanked: ranked }),
     setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
@@ -665,13 +665,15 @@ interface GameStore {
         return;
       }
 
+      const aiIds = new Set(Object.keys(get().aiPlayers).map(Number));
       const pid = networkMode === 'local' ? 
-        state.players.find(p => state.mapVotes[p.id] === undefined)?.id ?? 0 
+        state.players.find(p => !aiIds.has(p.id) && state.mapVotes[p.id] === undefined)?.id ?? 0 
         : localPlayerId;
-      const ns = Engine.voteMap(state, pid, vote);
+      const ns = Engine.voteMap(state, pid, vote, aiIds);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       broadcast();
+      scheduleAiTurn();
     },
 
     voteNumbers: (vote) => {
@@ -683,13 +685,15 @@ interface GameStore {
         return;
       }
 
+      const aiIds = new Set(Object.keys(get().aiPlayers).map(Number));
       const pid = networkMode === 'local' ? 
-        state.players.find(p => state.numberVotes[p.id] === undefined)?.id ?? 0 
+        state.players.find(p => !aiIds.has(p.id) && state.numberVotes[p.id] === undefined)?.id ?? 0 
         : localPlayerId;
-      const ns = Engine.voteNumbers(state, pid, vote);
+      const ns = Engine.voteNumbers(state, pid, vote, aiIds);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       broadcast();
+      scheduleAiTurn();
     },
     onVertexClick: (key) => {
       const { state, mode, validTargets } = get();

@@ -35,10 +35,8 @@ export function aiStep(state: GameState, difficulty: AiDifficulty): GameState | 
 
   switch (state.phase) {
     case 'map_vote':
-      return Engine.voteMap(state, pid, 'keep');
-
     case 'number_vote':
-      return Engine.voteNumbers(state, pid, 'keep');
+      return null; // AI votes are handled automatically by the engine
 
     case 'setup_settlement':
       return aiSetupSettlement(state, pid, difficulty);

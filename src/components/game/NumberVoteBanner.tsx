@@ -6,14 +6,17 @@ export function NumberVoteBanner() {
   const voteNumbers = useGameStore(s => s.voteNumbers);
   const networkMode = useGameStore(s => s.networkMode);
   const localPlayerId = useGameStore(s => s.localPlayerId);
+  const aiPlayers = useGameStore(s => s.aiPlayers);
 
   if (!state || state.phase !== 'number_vote') return null;
 
-  const totalPlayers = state.players.length;
-  const votedCount = Object.keys(state.numberVotes).length;
+  const aiIds = new Set(Object.keys(aiPlayers).map(Number));
+  const humanPlayers = state.players.filter(p => !aiIds.has(p.id));
+  const totalPlayers = humanPlayers.length;
+  const votedCount = humanPlayers.filter(p => state.numberVotes[p.id] !== undefined).length;
 
   const nextVoter = networkMode === 'local'
-    ? state.players.find(p => state.numberVotes[p.id] === undefined)
+    ? humanPlayers.find(p => state.numberVotes[p.id] === undefined)
     : null;
 
   const hasVoted = networkMode === 'local'
@@ -32,7 +35,7 @@ export function NumberVoteBanner() {
       </p>
 
       <div className="flex flex-wrap gap-2 justify-center text-xs">
-        {state.players.map(p => {
+        {humanPlayers.map(p => {
           const vote = state.numberVotes[p.id];
           return (
             <div key={p.id} className="flex items-center gap-1 bg-secondary/50 rounded-full px-2.5 py-1">
