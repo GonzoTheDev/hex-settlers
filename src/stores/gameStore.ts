@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import type { GameState, ResourceType, DevCardType, MapSize } from '../engine/types';
+import type { GameState, ResourceType, DevCardType, MapSize, AiDifficulty } from '../engine/types';
 import { PLAYER_COLORS } from '../engine/types';
 import * as Engine from '../engine/game';
+import { aiStep, getAiDelay, getAiName } from '../engine/ai';
 import { GameSession, generateCode } from '../network/session';
 import { playPing } from '../lib/sounds';
 import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
@@ -90,7 +91,7 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
 
-interface LobbyPlayer { name: string; color: string; clientId?: string }
+interface LobbyPlayer { name: string; color: string; clientId?: string; isAi?: boolean; aiDifficulty?: AiDifficulty }
 
 interface TradeOffer {
   fromPlayer: number;
@@ -128,6 +129,9 @@ interface GameStore {
   isRanked: boolean;
   playerAuthIds: Record<number, string>;
   hideNumbers: boolean;
+  aiPlayers: Record<number, AiDifficulty>; // playerIndex -> difficulty
+  addAiPlayer: (difficulty: AiDifficulty) => void;
+  removeAiPlayer: (index: number) => void;
   setIsRanked: (ranked: boolean) => void;
   setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
@@ -168,6 +172,10 @@ interface GameStore {
 
   let pingTimestamps: number[] = [];
   let pingCooldownUntil = 0;
+  let aiTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  // These will be set inside the store closure
+  let _scheduleAiTurn: () => void = () => {};
 
   export const useGameStore = create<GameStore>()((set, get) => {
   const broadcast = () => {
@@ -218,6 +226,72 @@ interface GameStore {
       void updateEloAfterGame(state, playerAuthIds);
     }
   };
+
+  const scheduleAiTurn = () => {
+    if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
+    const { state, aiPlayers, networkMode } = get();
+    if (!state || state.phase === 'finished') return;
+    if (networkMode !== 'host' && networkMode !== 'local') return;
+
+    const currentPid = state.currentPlayer;
+    const difficulty = aiPlayers[currentPid];
+
+    // AI discards during robber_discard
+    if (state.phase === 'robber_discard') {
+      const aiDiscarder = state.pendingDiscards.find(id => aiPlayers[id] !== undefined);
+      if (aiDiscarder !== undefined) {
+        const diff = aiPlayers[aiDiscarder];
+        aiTimeout = setTimeout(() => {
+          const s = get().state;
+          if (!s || s.phase !== 'robber_discard') return;
+          const ns = aiStep(s, diff);
+          if (ns) applyAiState(ns);
+        }, getAiDelay(diff));
+        return;
+      }
+    }
+
+    // AI votes during map_vote / number_vote
+    if (state.phase === 'map_vote' || state.phase === 'number_vote') {
+      const votes = state.phase === 'map_vote' ? state.mapVotes : state.numberVotes;
+      const aiVoter = state.players.find(p => aiPlayers[p.id] !== undefined && votes[p.id] === undefined);
+      if (aiVoter) {
+        const diff = aiPlayers[aiVoter.id];
+        aiTimeout = setTimeout(() => {
+          const s = get().state;
+          if (!s) return;
+          const ns = aiStep(s, diff);
+          if (ns) applyAiState(ns);
+        }, getAiDelay(diff));
+        return;
+      }
+    }
+
+    if (difficulty === undefined) return;
+
+    aiTimeout = setTimeout(() => {
+      const s = get().state;
+      if (!s || s.phase === 'finished') return;
+      const ns = aiStep(s, difficulty);
+      if (ns) applyAiState(ns);
+    }, getAiDelay(difficulty));
+  };
+
+  const applyAiState = (ns: GameState) => {
+    const { networkMode, localPlayerId, session } = get();
+    const pid = networkMode === 'local' ? ns.currentPlayer : localPlayerId;
+    const dm = networkMode === 'local'
+      ? deriveMode(ns, ns.currentPlayer)
+      : deriveMode(ns, pid);
+    set({ state: ns, ...dm });
+    if (session && networkMode === 'host') {
+      session.send('state_update', ns);
+    }
+    handleFinishedGame(ns);
+    scheduleAiTurn();
+  };
+
+  _scheduleAiTurn = scheduleAiTurn;
 
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const handleIntent = (intent: any) => {
@@ -292,6 +366,7 @@ interface GameStore {
       set({ state: ns, ...dm });
       get().session?.send('state_update', ns);
       handleFinishedGame(ns);
+      scheduleAiTurn();
     }
   };
 
@@ -450,7 +525,36 @@ interface GameStore {
     isRanked: false,
     playerAuthIds: {} as Record<number, string>,
     hideNumbers: false,
+    aiPlayers: {} as Record<number, AiDifficulty>,
 
+    addAiPlayer: (difficulty) => {
+      const { lobbyPlayers, networkMode } = get();
+      if (networkMode !== 'host' || lobbyPlayers.length >= 8) return;
+      const aiIndex = lobbyPlayers.length;
+      const aiCount = lobbyPlayers.filter(p => p.isAi).length;
+      const name = getAiName(aiCount);
+      const player: LobbyPlayer = { name, color: PLAYER_COLORS[aiIndex], isAi: true, aiDifficulty: difficulty };
+      const updated = [...lobbyPlayers, player];
+      set(s => ({
+        lobbyPlayers: updated,
+        aiPlayers: { ...s.aiPlayers, [aiIndex]: difficulty },
+      }));
+      get().session?.send('lobby_update', updated);
+    },
+
+    removeAiPlayer: (index) => {
+      const { lobbyPlayers, networkMode, aiPlayers } = get();
+      if (networkMode !== 'host') return;
+      if (!lobbyPlayers[index]?.isAi) return;
+      const updated = lobbyPlayers.filter((_, i) => i !== index);
+      // Rebuild aiPlayers map with new indices
+      const newAiPlayers: Record<number, AiDifficulty> = {};
+      updated.forEach((p, i) => {
+        if (p.isAi && p.aiDifficulty) newAiPlayers[i] = p.aiDifficulty;
+      });
+      set({ lobbyPlayers: updated, aiPlayers: newAiPlayers });
+      get().session?.send('lobby_update', updated);
+    },
 
     setIsRanked: (ranked) => set({ isRanked: ranked }),
     setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
@@ -536,18 +640,20 @@ interface GameStore {
     },
 
     startNetworkGame: () => {
-      const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize, gameSessionId } = get();
+      const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize, gameSessionId, aiPlayers } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
       const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget, get().hideNumbers);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
       if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize });
+      scheduleAiTurn();
     },
 
     leaveRoom: () => {
+      if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
       get().session?.disconnect();
-      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {}, awaitingReconnect: false });
+      set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {}, awaitingReconnect: false, aiPlayers: {} });
     },
 
     voteMap: (vote) => {
@@ -923,4 +1029,11 @@ interface GameStore {
       set({ roomCode: code, session, networkMode: 'client', isSpectator: true, localPlayerId: -1, lobbyPlayers: [], clientId: null, lobbyError: null });
     },
   };
+});
+
+// Subscribe to state changes and schedule AI turns automatically
+useGameStore.subscribe((state, prevState) => {
+  if (state.state !== prevState.state && state.state) {
+    _scheduleAiTurn();
+  }
 });
