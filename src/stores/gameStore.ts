@@ -174,75 +174,8 @@ interface GameStore {
   let pingCooldownUntil = 0;
   let aiTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  function scheduleAiTurn() {
-    if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
-    const { state, aiPlayers, networkMode } = useGameStore.getState();
-    if (!state || state.phase === 'finished') return;
-    if (networkMode !== 'host' && networkMode !== 'local') return;
-
-    const currentPid = state.currentPlayer;
-    const difficulty = aiPlayers[currentPid];
-
-    // Also check if any AI needs to discard during robber_discard
-    if (state.phase === 'robber_discard') {
-      const aiDiscarder = state.pendingDiscards.find(id => aiPlayers[id] !== undefined);
-      if (aiDiscarder !== undefined) {
-        const diff = aiPlayers[aiDiscarder];
-        aiTimeout = setTimeout(() => {
-          const s = useGameStore.getState().state;
-          if (!s || s.phase !== 'robber_discard') return;
-          const ns = aiStep(s, diff);
-          if (ns) {
-            applyAiState(ns);
-          }
-        }, getAiDelay(diff));
-        return;
-      }
-    }
-
-    // Check if current player's vote is needed (map_vote / number_vote)
-    if (state.phase === 'map_vote' || state.phase === 'number_vote') {
-      // Find any AI that hasn't voted yet
-      const votes = state.phase === 'map_vote' ? state.mapVotes : state.numberVotes;
-      const aiVoter = state.players.find(p => aiPlayers[p.id] !== undefined && votes[p.id] === undefined);
-      if (aiVoter) {
-        const diff = aiPlayers[aiVoter.id];
-        aiTimeout = setTimeout(() => {
-          const s = useGameStore.getState().state;
-          if (!s) return;
-          const ns = aiStep(s, diff);
-          if (ns) applyAiState(ns);
-        }, getAiDelay(diff));
-        return;
-      }
-    }
-
-    if (difficulty === undefined) return; // Not an AI player's turn
-
-    aiTimeout = setTimeout(() => {
-      const s = useGameStore.getState().state;
-      if (!s || s.phase === 'finished') return;
-      const ns = aiStep(s, difficulty);
-      if (ns) {
-        applyAiState(ns);
-      }
-    }, getAiDelay(difficulty));
-  }
-
-  function applyAiState(ns: GameState) {
-    const store = useGameStore.getState();
-    const pid = store.networkMode === 'local' ? ns.currentPlayer : store.localPlayerId;
-    const dm = store.networkMode === 'local'
-      ? deriveMode(ns, ns.currentPlayer)
-      : deriveMode(ns, pid);
-    useGameStore.setState({ state: ns, ...dm });
-    if (store.session && store.networkMode === 'host') {
-      store.session.send('state_update', ns);
-    }
-    handleFinishedGame(ns);
-    // Schedule next AI step
-    scheduleAiTurn();
-  }
+  // These will be set inside the store closure
+  let _scheduleAiTurn: () => void = () => {};
 
   export const useGameStore = create<GameStore>()((set, get) => {
   const broadcast = () => {
