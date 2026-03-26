@@ -237,8 +237,11 @@ interface GameStore {
     }
 
     const { isRanked, playerAuthIds } = get();
-    console.log('[Elo] Host: Game finished. isRanked:', isRanked, 'winner:', state.winner, 'playerAuthIds:', playerAuthIds);
-    if (isRanked && state.winner !== null && state.winner !== undefined) {
+    // Only count ranked games that completed setup + one full round of turns
+    const minTurns = state.players.length;
+    const isValidGame = state.turnNumber > minTurns;
+    console.log('[Elo] Host: Game finished. isRanked:', isRanked, 'winner:', state.winner, 'turnNumber:', state.turnNumber, 'minTurns:', minTurns, 'isValidGame:', isValidGame, 'playerAuthIds:', playerAuthIds);
+    if (isRanked && isValidGame && state.winner !== null && state.winner !== undefined) {
       get().session?.send('elo_update_info', { playerAuthIds, isRanked });
       updateEloAfterGame(state, playerAuthIds).then(changes => {
         if (changes) {
@@ -247,6 +250,8 @@ interface GameStore {
           get().session?.send('elo_changes', changes);
         }
       });
+    } else if (isRanked && !isValidGame) {
+      console.log('[Elo] Game cancelled — too few turns, no Elo changes applied');
     }
   };
 
