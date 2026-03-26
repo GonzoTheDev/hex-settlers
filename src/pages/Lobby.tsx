@@ -292,14 +292,36 @@ const Lobby = () => {
               <p className="text-sm font-medium text-card-foreground">Players ({store.lobbyPlayers.length}/8)</p>
               {store.lobbyPlayers.map((p, i) => {
                 const isMe = store.networkMode === 'host' ? i === 0 : p.clientId === store.clientId;
+                const isAi = !!(p as any).isAi;
+                const aiDiff = (p as any).aiDifficulty as AiDifficulty | undefined;
                 return (
                   <div key={i} className="bg-secondary/50 rounded-lg p-2.5 space-y-1.5">
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />
-                      <span className="text-sm font-medium text-card-foreground">{p.name}</span>
+                      <span className="text-sm font-medium text-card-foreground">
+                        {isAi && '🤖 '}{p.name}
+                      </span>
+                      {isAi && aiDiff && (
+                        <span className={`text-xs px-1.5 py-0.5 rounded ${
+                          aiDiff === 'easy' ? 'bg-green-500/20 text-green-300' :
+                          aiDiff === 'medium' ? 'bg-yellow-500/20 text-yellow-300' :
+                          'bg-red-500/20 text-red-300'
+                        }`}>
+                          {aiDiff.charAt(0).toUpperCase() + aiDiff.slice(1)}
+                        </span>
+                      )}
                       {i === 0 && <span className="text-xs text-muted-foreground ml-auto">👑 Host</span>}
+                      {isAi && store.networkMode === 'host' && (
+                        <button
+                          onClick={() => store.removeAiPlayer(i)}
+                          className="ml-auto text-xs text-destructive hover:text-destructive/80 cursor-pointer"
+                          title="Remove AI player"
+                        >
+                          ✕
+                        </button>
+                      )}
                     </div>
-                    {isMe && (
+                    {isMe && !isAi && (
                       <ColorPicker
                         selected={p.color}
                         taken={takenLobbyColors}
@@ -313,6 +335,9 @@ const Lobby = () => {
                 <div className="border-2 border-dashed border-border rounded-lg p-2.5 text-sm text-muted-foreground">
                   Waiting for players…
                 </div>
+              )}
+              {store.networkMode === 'host' && store.lobbyPlayers.length < 8 && (
+                <AiPlayerAdder />
               )}
             </div>
 
