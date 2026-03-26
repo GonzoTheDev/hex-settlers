@@ -81,12 +81,21 @@ function rollForTurnOrder(state: GameState) {
   state.log = [...state.log, `📋 Turn order: ${state.turnOrder.map(id => state.players[id].name).join(' → ')}`];
 }
 
-export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'reroll'): GameState {
+export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'reroll', aiPlayerIds: Set<number> = new Set()): GameState {
   if (state.phase !== 'map_vote') return state;
+  if (state.mapVotes[playerId] !== undefined) return state; // already voted
   const s = deepClone(state);
   s.mapVotes[playerId] = vote;
   s.log = [...s.log, `${s.players[playerId].name} voted to ${vote === 'keep' ? 'keep' : 're-roll'} the map`];
 
+  // Auto-vote AI players to 'keep'
+  for (const p of s.players) {
+    if (aiPlayerIds.has(p.id) && s.mapVotes[p.id] === undefined) {
+      s.mapVotes[p.id] = 'keep';
+    }
+  }
+
+  const humanCount = s.players.filter(p => !aiPlayerIds.has(p.id)).length;
   const totalVotes = Object.keys(s.mapVotes).length;
   if (totalVotes === s.players.length) {
     const rerollCount = Object.values(s.mapVotes).filter(v => v === 'reroll').length;
