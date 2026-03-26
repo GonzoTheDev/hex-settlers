@@ -546,6 +546,16 @@ interface GameStore {
       get().session?.send('lobby_update', updated);
     },
 
+    setAiPlayerName: (index, name) => {
+      const { lobbyPlayers, networkMode } = get();
+      if (networkMode !== 'host' || !lobbyPlayers[index]?.isAi) return;
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const updated = lobbyPlayers.map((p, i) => i === index ? { ...p, name: trimmed } : p);
+      set({ lobbyPlayers: updated });
+      get().session?.send('lobby_update', updated);
+    },
+
     setIsRanked: (ranked) => set({ isRanked: ranked }),
     setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
