@@ -123,11 +123,19 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
   return s;
 }
 
-export function voteNumbers(state: GameState, playerId: number, vote: 'keep' | 'reroll'): GameState {
+export function voteNumbers(state: GameState, playerId: number, vote: 'keep' | 'reroll', aiPlayerIds: Set<number> = new Set()): GameState {
   if (state.phase !== 'number_vote') return state;
+  if (state.numberVotes[playerId] !== undefined) return state; // already voted
   const s = deepClone(state);
   s.numberVotes[playerId] = vote;
   s.log = [...s.log, `${s.players[playerId].name} voted to ${vote === 'keep' ? 'keep' : 're-roll'} the numbers`];
+
+  // Auto-vote AI players to 'keep'
+  for (const p of s.players) {
+    if (aiPlayerIds.has(p.id) && s.numberVotes[p.id] === undefined) {
+      s.numberVotes[p.id] = 'keep';
+    }
+  }
 
   const totalVotes = Object.keys(s.numberVotes).length;
   if (totalVotes === s.players.length) {
