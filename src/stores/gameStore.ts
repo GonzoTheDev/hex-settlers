@@ -251,21 +251,8 @@ interface GameStore {
       }
     }
 
-    // AI votes during map_vote / number_vote
-    if (state.phase === 'map_vote' || state.phase === 'number_vote') {
-      const votes = state.phase === 'map_vote' ? state.mapVotes : state.numberVotes;
-      const aiVoter = state.players.find(p => aiPlayers[p.id] !== undefined && votes[p.id] === undefined);
-      if (aiVoter) {
-        const diff = aiPlayers[aiVoter.id];
-        aiTimeout = setTimeout(() => {
-          const s = get().state;
-          if (!s) return;
-          const ns = aiStep(s, diff);
-          if (ns) applyAiState(ns);
-        }, getAiDelay(diff));
-        return;
-      }
-    }
+    // AI does NOT vote during map_vote / number_vote — they auto-vote via engine
+    // So skip scheduling for vote phases entirely
 
     if (difficulty === undefined) return;
 
