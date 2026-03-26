@@ -639,13 +639,14 @@ interface GameStore {
     },
 
     startNetworkGame: () => {
-      const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize, gameSessionId } = get();
+      const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize, gameSessionId, aiPlayers } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
       const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget, get().hideNumbers);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
       if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize });
+      scheduleAiTurn();
     },
 
     leaveRoom: () => {
