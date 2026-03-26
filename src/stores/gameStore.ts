@@ -506,6 +506,8 @@ interface GameStore {
         setTimeout(() => {
           set(s => ({ pings: s.pings.filter(p => p.id !== ping.id) }));
         }, 1500);
+      } else if (type === 'elo_changes') {
+        set({ eloChanges: data as Record<string, number> });
       }
     }
 
