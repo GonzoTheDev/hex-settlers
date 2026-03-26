@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import type { GameState, ResourceType, DevCardType, MapSize } from '../engine/types';
+import type { GameState, ResourceType, DevCardType, MapSize, AiDifficulty } from '../engine/types';
 import { PLAYER_COLORS } from '../engine/types';
 import * as Engine from '../engine/game';
+import { aiStep, getAiDelay, getAiName } from '../engine/ai';
 import { GameSession, generateCode } from '../network/session';
 import { playPing } from '../lib/sounds';
 import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
