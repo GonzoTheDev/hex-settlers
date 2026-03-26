@@ -454,7 +454,36 @@ interface GameStore {
     isRanked: false,
     playerAuthIds: {} as Record<number, string>,
     hideNumbers: false,
+    aiPlayers: {} as Record<number, AiDifficulty>,
 
+    addAiPlayer: (difficulty) => {
+      const { lobbyPlayers, networkMode } = get();
+      if (networkMode !== 'host' || lobbyPlayers.length >= 8) return;
+      const aiIndex = lobbyPlayers.length;
+      const aiCount = lobbyPlayers.filter(p => p.isAi).length;
+      const name = getAiName(aiCount);
+      const player: LobbyPlayer = { name, color: PLAYER_COLORS[aiIndex], isAi: true, aiDifficulty: difficulty };
+      const updated = [...lobbyPlayers, player];
+      set(s => ({
+        lobbyPlayers: updated,
+        aiPlayers: { ...s.aiPlayers, [aiIndex]: difficulty },
+      }));
+      get().session?.send('lobby_update', updated);
+    },
+
+    removeAiPlayer: (index) => {
+      const { lobbyPlayers, networkMode, aiPlayers } = get();
+      if (networkMode !== 'host') return;
+      if (!lobbyPlayers[index]?.isAi) return;
+      const updated = lobbyPlayers.filter((_, i) => i !== index);
+      // Rebuild aiPlayers map with new indices
+      const newAiPlayers: Record<number, AiDifficulty> = {};
+      updated.forEach((p, i) => {
+        if (p.isAi && p.aiDifficulty) newAiPlayers[i] = p.aiDifficulty;
+      });
+      set({ lobbyPlayers: updated, aiPlayers: newAiPlayers });
+      get().session?.send('lobby_update', updated);
+    },
 
     setIsRanked: (ranked) => set({ isRanked: ranked }),
     setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
