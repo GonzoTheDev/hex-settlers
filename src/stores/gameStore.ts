@@ -129,6 +129,9 @@ interface GameStore {
   isRanked: boolean;
   playerAuthIds: Record<number, string>;
   hideNumbers: boolean;
+  aiPlayers: Record<number, AiDifficulty>; // playerIndex -> difficulty
+  addAiPlayer: (difficulty: AiDifficulty) => void;
+  removeAiPlayer: (index: number) => void;
   setIsRanked: (ranked: boolean) => void;
   setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
