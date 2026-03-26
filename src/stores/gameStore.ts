@@ -11,11 +11,11 @@ import { getVictoryPoints } from '../engine/game';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number, string>) {
+async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number, string>): Promise<Record<string, number> | undefined> {
   // Build placement list: winner is 1st, then rank others by VP descending
   const winnerId = state.winner;
   console.log('[Elo] updateEloAfterGame called. winnerId:', winnerId, 'playerAuthIds:', playerAuthIds);
-  if (winnerId === null || winnerId === undefined) return;
+  if (winnerId === null || winnerId === undefined) return undefined;
 
   // Include resigned players so ranked stats/elo still update when a match ends by resignations
   // Order: winner first, then active players, then resigned players; each group by VP desc
