@@ -39,7 +39,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
 
   return {
     hexes, vertices, edges, players,
-    currentPlayer: 0, phase: 'map_vote',
+    currentPlayer: 0, phase: 'map_vote' as GamePhase,
     setupRound: 1, setupIndex: 0, setupPlacedVertex: null,
     dice: null, devCardDeck: shuffleArray(DEV_CARD_DECK),
     robberHex: hKey(desertHex.q, desertHex.r),
