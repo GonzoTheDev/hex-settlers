@@ -132,6 +132,7 @@ interface GameStore {
   aiPlayers: Record<number, AiDifficulty>; // playerIndex -> difficulty
   addAiPlayer: (difficulty: AiDifficulty) => void;
   removeAiPlayer: (index: number) => void;
+  setAiPlayerName: (index: number, name: string) => void;
   setIsRanked: (ranked: boolean) => void;
   setPlayerAuthId: (playerIndex: number, authId: string) => void;
   startGame: (names: string[], colors?: string[], timerSeconds?: number | null, mapSize?: MapSize) => void;
