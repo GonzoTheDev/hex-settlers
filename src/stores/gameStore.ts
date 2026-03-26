@@ -68,7 +68,20 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
       })
       .eq('id', userId);
     console.log('[Elo] Solo update result:', error ? error : `elo ${profile.elo} -> ${newElo}`);
-    return;
+
+    // Record game history
+    await supabase.from('game_history').insert({
+      user_id: userId,
+      placement: players[0].placement,
+      player_count: sorted.length,
+      elo_before: profile.elo,
+      elo_after: newElo,
+      elo_change: eloChange,
+      is_winner: isWinner,
+      map_size: state.mapSize || null,
+    } as any);
+
+    return { [userId]: eloChange };
   }
 
   try {
