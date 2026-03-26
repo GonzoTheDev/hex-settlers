@@ -147,31 +147,46 @@ function aiDiscard(state: GameState, pid: number): GameState | null {
   return Engine.discardHalf(state, pid, cards);
 }
 
-function aiMoveRobber(state: GameState, pid: number, difficulty: AiDifficulty): GameState | null {
-  const currentRobberHexes = state.hexes.filter(h => h.hasRobber).map(h => `${h.q},${h.r}`);
-  const candidates = state.hexes.filter(h => !h.hasRobber && h.terrain !== 'desert');
+function hexHasOwnBuilding(state: GameState, pid: number, hexKey: string): boolean {
+  return Object.values(state.vertices).some(
+    v => v.building && v.building.player === pid && v.adjacentHexKeys.includes(hexKey)
+  );
+}
 
-  if (candidates.length === 0) {
-    // Move to any non-robber hex
-    const any = state.hexes.filter(h => !h.hasRobber);
-    if (any.length === 0) return null;
-    const hex = any[Math.floor(Math.random() * any.length)];
-    return Engine.moveRobber(state, `${hex.q},${hex.r}`);
-  }
+function aiMoveRobber(state: GameState, pid: number, difficulty: AiDifficulty): GameState | null {
+  // All difficulties: include desert hexes (free resource!), never place on own hexes
+  const allCandidates = state.hexes.filter(h => !h.hasRobber);
+  if (allCandidates.length === 0) return null;
+
+  // Filter out hexes with our own buildings
+  const safe = allCandidates.filter(h => !hexHasOwnBuilding(state, pid, `${h.q},${h.r}`));
+  const candidates = safe.length > 0 ? safe : allCandidates;
 
   if (difficulty === 'easy') {
+    // Easy: random but still avoids own hexes; slight preference for desert (free resource)
+    const deserts = candidates.filter(h => h.terrain === 'desert');
+    if (deserts.length > 0 && Math.random() < 0.3) {
+      const hex = deserts[Math.floor(Math.random() * deserts.length)];
+      return Engine.moveRobber(state, `${hex.q},${hex.r}`);
+    }
     const hex = candidates[Math.floor(Math.random() * candidates.length)];
     return Engine.moveRobber(state, `${hex.q},${hex.r}`);
   }
 
-  // Medium/Hard: target hex with opponents' buildings, prefer high-value
+  // Medium/Hard: score each hex
   const scored = candidates.map(hex => {
     const hk = `${hex.q},${hex.r}`;
     let score = 0;
+
+    // Desert = free resource, give it a baseline score
+    if (hex.terrain === 'desert') {
+      score += difficulty === 'hard' ? 3 : 2;
+      return { hex, score };
+    }
+
     for (const v of Object.values(state.vertices)) {
       if (v.building && v.building.player !== pid && v.adjacentHexKeys.includes(hk)) {
         score += v.building.type === 'city' ? 3 : 1;
-        // Hard: target the leader
         if (difficulty === 'hard') {
           const vp = Engine.getPublicVictoryPoints(state, v.building.player);
           score += vp;
