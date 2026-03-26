@@ -144,6 +144,7 @@ interface GameStore {
   isRanked: boolean;
   playerAuthIds: Record<number, string>;
   hideNumbers: boolean;
+  eloChanges: Record<string, number> | null; // authId -> elo delta
   aiPlayers: Record<number, AiDifficulty>; // playerIndex -> difficulty
   addAiPlayer: (difficulty: AiDifficulty) => void;
   removeAiPlayer: (index: number) => void;
