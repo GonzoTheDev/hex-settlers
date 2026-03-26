@@ -35,7 +35,7 @@ export function NumberVoteBanner() {
       </p>
 
       <div className="flex flex-wrap gap-2 justify-center text-xs">
-        {state.players.map(p => {
+        {humanPlayers.map(p => {
           const vote = state.numberVotes[p.id];
           return (
             <div key={p.id} className="flex items-center gap-1 bg-secondary/50 rounded-full px-2.5 py-1">
