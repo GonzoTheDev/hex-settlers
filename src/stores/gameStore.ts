@@ -1029,3 +1029,10 @@ interface GameStore {
     },
   };
 });
+
+// Subscribe to state changes and schedule AI turns automatically
+useGameStore.subscribe((state, prevState) => {
+  if (state.state !== prevState.state && state.state) {
+    _scheduleAiTurn();
+  }
+});
