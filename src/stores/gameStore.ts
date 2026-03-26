@@ -227,6 +227,72 @@ interface GameStore {
     }
   };
 
+  const scheduleAiTurn = () => {
+    if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
+    const { state, aiPlayers, networkMode } = get();
+    if (!state || state.phase === 'finished') return;
+    if (networkMode !== 'host' && networkMode !== 'local') return;
+
+    const currentPid = state.currentPlayer;
+    const difficulty = aiPlayers[currentPid];
+
+    // AI discards during robber_discard
+    if (state.phase === 'robber_discard') {
+      const aiDiscarder = state.pendingDiscards.find(id => aiPlayers[id] !== undefined);
+      if (aiDiscarder !== undefined) {
+        const diff = aiPlayers[aiDiscarder];
+        aiTimeout = setTimeout(() => {
+          const s = get().state;
+          if (!s || s.phase !== 'robber_discard') return;
+          const ns = aiStep(s, diff);
+          if (ns) applyAiState(ns);
+        }, getAiDelay(diff));
+        return;
+      }
+    }
+
+    // AI votes during map_vote / number_vote
+    if (state.phase === 'map_vote' || state.phase === 'number_vote') {
+      const votes = state.phase === 'map_vote' ? state.mapVotes : state.numberVotes;
+      const aiVoter = state.players.find(p => aiPlayers[p.id] !== undefined && votes[p.id] === undefined);
+      if (aiVoter) {
+        const diff = aiPlayers[aiVoter.id];
+        aiTimeout = setTimeout(() => {
+          const s = get().state;
+          if (!s) return;
+          const ns = aiStep(s, diff);
+          if (ns) applyAiState(ns);
+        }, getAiDelay(diff));
+        return;
+      }
+    }
+
+    if (difficulty === undefined) return;
+
+    aiTimeout = setTimeout(() => {
+      const s = get().state;
+      if (!s || s.phase === 'finished') return;
+      const ns = aiStep(s, difficulty);
+      if (ns) applyAiState(ns);
+    }, getAiDelay(difficulty));
+  };
+
+  const applyAiState = (ns: GameState) => {
+    const { networkMode, localPlayerId, session } = get();
+    const pid = networkMode === 'local' ? ns.currentPlayer : localPlayerId;
+    const dm = networkMode === 'local'
+      ? deriveMode(ns, ns.currentPlayer)
+      : deriveMode(ns, pid);
+    set({ state: ns, ...dm });
+    if (session && networkMode === 'host') {
+      session.send('state_update', ns);
+    }
+    handleFinishedGame(ns);
+    scheduleAiTurn();
+  };
+
+  _scheduleAiTurn = scheduleAiTurn;
+
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const handleIntent = (intent: any) => {
     const { state } = get();
