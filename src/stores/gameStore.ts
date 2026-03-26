@@ -531,6 +531,7 @@ interface GameStore {
     isRanked: false,
     playerAuthIds: {} as Record<number, string>,
     hideNumbers: false,
+    eloChanges: null as Record<string, number> | null,
     aiPlayers: {} as Record<number, AiDifficulty>,
 
     addAiPlayer: (difficulty) => {
