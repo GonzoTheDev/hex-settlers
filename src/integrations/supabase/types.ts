@@ -101,6 +101,48 @@ export type Database = {
         }
         Relationships: []
       }
+      game_history: {
+        Row: {
+          elo_after: number
+          elo_before: number
+          elo_change: number
+          game_session_id: string | null
+          id: string
+          is_winner: boolean
+          map_size: string | null
+          placement: number
+          played_at: string
+          player_count: number
+          user_id: string
+        }
+        Insert: {
+          elo_after: number
+          elo_before: number
+          elo_change: number
+          game_session_id?: string | null
+          id?: string
+          is_winner?: boolean
+          map_size?: string | null
+          placement: number
+          played_at?: string
+          player_count: number
+          user_id: string
+        }
+        Update: {
+          elo_after?: number
+          elo_before?: number
+          elo_change?: number
+          game_session_id?: string | null
+          id?: string
+          is_winner?: boolean
+          map_size?: string | null
+          placement?: number
+          played_at?: string
+          player_count?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       game_sessions: {
         Row: {
           created_at: string | null
