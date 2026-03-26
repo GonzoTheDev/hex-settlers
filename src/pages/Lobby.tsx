@@ -222,7 +222,7 @@ function AiPlayerAdder() {
   );
 }
 
-  const [searchParams] = useSearchParams();
+  const Lobby = () => {
   const initialCode = searchParams.get('code') || '';
   
   const { user, profile, loading: authLoading } = useAuth();
