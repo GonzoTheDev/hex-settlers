@@ -654,13 +654,15 @@ interface GameStore {
         return;
       }
 
+      const aiIds = new Set(Object.keys(get().aiPlayers).map(Number));
       const pid = networkMode === 'local' ? 
-        state.players.find(p => state.mapVotes[p.id] === undefined)?.id ?? 0 
+        state.players.find(p => !aiIds.has(p.id) && state.mapVotes[p.id] === undefined)?.id ?? 0 
         : localPlayerId;
-      const ns = Engine.voteMap(state, pid, vote);
+      const ns = Engine.voteMap(state, pid, vote, aiIds);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
       broadcast();
+      scheduleAiTurn();
     },
 
     voteNumbers: (vote) => {
