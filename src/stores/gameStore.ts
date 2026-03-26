@@ -91,7 +91,7 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
 
 type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
 
-interface LobbyPlayer { name: string; color: string; clientId?: string }
+interface LobbyPlayer { name: string; color: string; clientId?: string; isAi?: boolean; aiDifficulty?: AiDifficulty }
 
 interface TradeOffer {
   fromPlayer: number;
