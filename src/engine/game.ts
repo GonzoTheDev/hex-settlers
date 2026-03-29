@@ -34,7 +34,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     resources: { wood: 1, wheat: 1, sheep: 1, brick: 1, ore: 1 }, devCards: [],
     knightsPlayed: 0, hasLongestRoad: false, hasLargestArmy: false, longestRoadLength: 0,
     ports: [], settlementsLeft: 5, citiesLeft: 4, roadsLeft: 15,
-    devCardsBoughtThisTurn: [], devCardPlayedThisTurn: false, resigned: false,
+    devCardsBoughtThisTurn: [], devCardPlayedThisTurn: false, resigned: false, resignedAt: null,
   }));
 
   return {
@@ -777,6 +777,7 @@ export function resignPlayer(state: GameState, playerId: number): GameState {
   if ((s.phase as string) === 'finished' || s.players[playerId].resigned) return s;
   
   s.players[playerId].resigned = true;
+  s.players[playerId].resignedAt = s.turnNumber;
   s.log = [...s.log, `🏳️ ${s.players[playerId].name} has resigned.`];
   
   if (s.currentPlayer === playerId) {

@@ -61,6 +61,7 @@ export interface PlayerState {
   devCardsBoughtThisTurn: DevCardType[];
   devCardPlayedThisTurn: boolean;
   resigned: boolean;
+  resignedAt: number | null; // turnNumber when resigned, for placement ordering
 }
 
 export interface PlayerStats {
