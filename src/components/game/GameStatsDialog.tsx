@@ -52,10 +52,12 @@ export function GameStatsDialog() {
     return eloChanges[authId] ?? null;
   };
 
-  // Sort players: winner first, then by VP descending
+  // Sort players: winner first, active by VP desc, resigned by resignation order (first resigned = last)
   const sortedPlayers = [...players].sort((a, b) => {
     if (state.winner === a.id) return -1;
     if (state.winner === b.id) return 1;
+    if (a.resigned !== b.resigned) return a.resigned ? 1 : -1;
+    if (a.resigned && b.resigned) return (b.resignedAt ?? 0) - (a.resignedAt ?? 0);
     return Engine.getVictoryPoints(state, b.id) - Engine.getVictoryPoints(state, a.id);
   });
 

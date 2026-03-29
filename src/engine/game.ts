@@ -777,6 +777,7 @@ export function resignPlayer(state: GameState, playerId: number): GameState {
   if ((s.phase as string) === 'finished' || s.players[playerId].resigned) return s;
   
   s.players[playerId].resigned = true;
+  s.players[playerId].resignedAt = s.turnNumber;
   s.log = [...s.log, `🏳️ ${s.players[playerId].name} has resigned.`];
   
   if (s.currentPlayer === playerId) {
