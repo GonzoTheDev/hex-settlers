@@ -389,7 +389,7 @@ interface GameStore {
     if (ns) {
       const dm = deriveMode(ns, get().localPlayerId);
       set({ state: ns, ...dm });
-      get().session?.send('state_update', ns);
+      get().session?.send('state_update', compressState(ns));
       handleFinishedGame(ns);
       scheduleAiTurn();
     }
