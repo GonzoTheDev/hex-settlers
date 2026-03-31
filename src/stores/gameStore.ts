@@ -7,6 +7,7 @@ import { GameSession, generateCode } from '../network/session';
 import { playPing, resetPingNotes } from '../lib/sounds';
 import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
 import { getVictoryPoints } from '../engine/game';
+import { compressState, decompressState, isCompressed } from '../network/stateCompression';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -196,10 +197,10 @@ interface GameStore {
   let _scheduleAiTurn: () => void = () => {};
 
   export const useGameStore = create<GameStore>()((set, get) => {
-  const broadcast = () => {
+  const broadcastCompressed = () => {
     const { session, networkMode, state } = get();
     if (networkMode === 'host' && session && state) {
-      session.send('state_update', state);
+      session.send('state_update', compressState(state));
     }
   };
 
@@ -302,7 +303,7 @@ interface GameStore {
       : deriveMode(ns, pid);
     set({ state: ns, ...dm });
     if (session && networkMode === 'host') {
-      session.send('state_update', ns);
+      session.send('state_update', compressState(ns));
     }
     handleFinishedGame(ns);
     scheduleAiTurn();
@@ -382,7 +383,7 @@ interface GameStore {
     if (ns) {
       const dm = deriveMode(ns, get().localPlayerId);
       set({ state: ns, ...dm });
-      get().session?.send('state_update', ns);
+      get().session?.send('state_update', compressState(ns));
       handleFinishedGame(ns);
       scheduleAiTurn();
     }
@@ -498,7 +499,14 @@ interface GameStore {
       } else if (type === 'state_update') {
         // Skip state updates until reconnect handshake completes
         if (store.awaitingReconnect) return;
-        const state = data as GameState;
+        let state: GameState;
+        if (isCompressed(data)) {
+          const cached = store.state;
+          if (!cached) return; // Need full state first
+          state = decompressState(data, cached);
+        } else {
+          state = data as GameState;
+        }
         const dm = deriveMode(state, get().localPlayerId);
         set({ state, ...dm });
       } else if (type === 'trade_offer') {
@@ -704,7 +712,7 @@ interface GameStore {
       const ns = Engine.voteMap(state, pid, vote, aiIds);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
-      broadcast();
+      broadcastCompressed();
       scheduleAiTurn();
     },
 
@@ -724,7 +732,7 @@ interface GameStore {
       const ns = Engine.voteNumbers(state, pid, vote, aiIds);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
-      broadcast();
+      broadcastCompressed();
       scheduleAiTurn();
     },
     onVertexClick: (key) => {
@@ -763,16 +771,16 @@ interface GameStore {
             const dm = deriveMode(ns, localPlayerId);
             set({ state: ns, ...dm, pendingPlacement: null });
           }
-          broadcast();
+          broadcastCompressed();
         } else if (mode === 'place_settlement') {
           const ns2 = Engine.buildSettlement(state, state.currentPlayer, key);
           set({ state: ns2, mode: 'none', validTargets: [], pendingPlacement: null });
-          broadcast();
+          broadcastCompressed();
           handleFinishedGame(ns2);
         } else if (mode === 'place_city') {
           const ns2 = Engine.buildCity(state, state.currentPlayer, key);
           set({ state: ns2, mode: 'none', validTargets: [], pendingPlacement: null });
-          broadcast();
+          broadcastCompressed();
           handleFinishedGame(ns2);
         }
         return;
@@ -796,7 +804,7 @@ interface GameStore {
             const dm = deriveMode(ns, localPlayerId);
             set({ state: ns, ...dm, pendingPlacement: null });
           }
-          broadcast();
+          broadcastCompressed();
         } else if (mode === 'place_road' || mode === 'road_building') {
           const free = mode === 'road_building';
           const ns = Engine.buildRoad(state, state.currentPlayer, key, free);
@@ -805,7 +813,7 @@ interface GameStore {
           } else {
             set({ state: ns, mode: 'none', validTargets: [], pendingPlacement: null });
           }
-          broadcast();
+          broadcastCompressed();
           handleFinishedGame(ns);
         }
       }
@@ -829,7 +837,7 @@ interface GameStore {
       const ns = Engine.moveRobber(state, key, from);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
-      broadcast();
+      broadcastCompressed();
     },
 
     claimDesertReward: (resource) => {
@@ -842,7 +850,7 @@ interface GameStore {
       const ns = Engine.claimDesertReward(state, state.currentPlayer, resource);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
-      broadcast();
+      broadcastCompressed();
     },
 
     rollDice: () => {
@@ -851,7 +859,7 @@ interface GameStore {
       if (networkMode === 'client') { session?.send('intent', { action: 'rollDice', playerId: localPlayerId }); return; }
       const ns = Engine.rollDice(state);
       set({ state: ns, mode: ns.phase === 'robber_move' ? 'move_robber' : 'none', validTargets: [] });
-      broadcast();
+      broadcastCompressed();
     },
 
     endTurn: () => {
@@ -866,14 +874,14 @@ interface GameStore {
         if (current.phase !== 'main') {
           const dm = networkMode === 'local' ? deriveModeForLocal(current) : deriveMode(current, localPlayerId);
           set({ state: current, ...dm });
-          broadcast();
+          broadcastCompressed();
           return;
         }
       }
       const ns = Engine.endTurn(current);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm, tradeOffer: null });
-      broadcast();
+      broadcastCompressed();
       handleFinishedGame(ns);
     },
 
@@ -916,7 +924,7 @@ interface GameStore {
       if (networkMode === 'client') { session?.send('intent', { action: 'buyDevCard', playerId: localPlayerId }); return; }
       const ns = Engine.buyDevCard(state, state.currentPlayer);
       set({ state: ns });
-      broadcast();
+      broadcastCompressed();
       handleFinishedGame(ns);
     },
 
@@ -944,7 +952,7 @@ interface GameStore {
       } else if (card === 'monopoly' && params?.resource) {
         set({ state: Engine.playMonopoly(state, state.currentPlayer, params.resource as ResourceType) });
       }
-      broadcast();
+      broadcastCompressed();
     },
 
     bankTrade: (give, recv) => {
@@ -952,7 +960,7 @@ interface GameStore {
       if (!state || state.phase === 'finished') return;
       if (networkMode === 'client') { session?.send('intent', { action: 'bankTrade', playerId: localPlayerId, give, recv }); return; }
       set({ state: Engine.bankTrade(state, state.currentPlayer, give, recv) });
-      broadcast();
+      broadcastCompressed();
     },
 
     submitDiscard: (playerId, cards) => {
@@ -961,7 +969,7 @@ interface GameStore {
       if (networkMode === 'client') { session?.send('intent', { action: 'submitDiscard', playerId, cards }); return; }
       const ns = Engine.discardHalf(state, playerId, cards);
       set({ state: ns, mode: ns.phase === 'robber_move' ? 'move_robber' : get().mode, validTargets: [] });
-      broadcast();
+      broadcastCompressed();
     },
 
     selectStealTarget: (targetId) => {
@@ -969,7 +977,7 @@ interface GameStore {
       if (!state) return;
       if (networkMode === 'client') { session?.send('intent', { action: 'selectStealTarget', playerId: localPlayerId, targetId }); return; }
       set({ state: Engine.stealFromPlayer(state, targetId), mode: 'none', validTargets: [] });
-      broadcast();
+      broadcastCompressed();
     },
 
     proposeTrade: (offer, want) => {
@@ -996,7 +1004,7 @@ interface GameStore {
       if (ns) {
         set({ state: ns, tradeOffer: null });
         session?.send('trade_clear', {});
-        broadcast();
+        broadcastCompressed();
       }
     },
 
@@ -1018,7 +1026,7 @@ interface GameStore {
       const ns = Engine.resignPlayer(state, pid);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
-      session?.send('state_update', ns);
+      session?.send('state_update', compressState(ns));
       handleFinishedGame(ns);
     },
 
