@@ -7,6 +7,7 @@ import { GameSession, generateCode } from '../network/session';
 import { playPing, resetPingNotes } from '../lib/sounds';
 import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
 import { getVictoryPoints } from '../engine/game';
+import { compressState, decompressState, isCompressed } from '../network/stateCompression';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
