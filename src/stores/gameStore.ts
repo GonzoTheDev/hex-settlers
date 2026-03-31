@@ -4,7 +4,7 @@ import { PLAYER_COLORS } from '../engine/types';
 import * as Engine from '../engine/game';
 import { aiStep, getAiDelay, getAiName } from '../engine/ai';
 import { GameSession, generateCode } from '../network/session';
-import { playPing } from '../lib/sounds';
+import { playPing, resetPingNotes } from '../lib/sounds';
 import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
 import { getVictoryPoints } from '../engine/game';
 
@@ -508,7 +508,7 @@ interface GameStore {
       } else if (type === 'ping') {
         const ping = data as Ping;
         set(s => ({ pings: [...s.pings, ping] }));
-        playPing();
+        playPing(ping.color);
         setTimeout(() => {
           set(s => ({ pings: s.pings.filter(p => p.id !== ping.id) }));
         }, 1500);
@@ -521,7 +521,7 @@ interface GameStore {
     if (store.networkMode === 'host' && type === 'ping') {
       const ping = data as Ping;
       set(s => ({ pings: [...s.pings, ping] }));
-      playPing();
+      playPing(ping.color);
       setTimeout(() => {
         set(s => ({ pings: s.pings.filter(p => p.id !== ping.id) }));
       }, 1500);
@@ -606,6 +606,7 @@ interface GameStore {
     },
 
     startGame: (names, colors, timerSeconds, mapSize) => {
+      resetPingNotes();
       const ms = mapSize ?? get().mapSize;
       const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget, get().hideNumbers);
       const dm = deriveModeForLocal(state);
@@ -1043,7 +1044,7 @@ interface GameStore {
 
       // Add locally
       set(s => ({ pings: [...s.pings, ping] }));
-      playPing();
+      playPing(ping.color);
       setTimeout(() => {
         set(s => ({ pings: s.pings.filter(p => p.id !== id) }));
       }, 1500);

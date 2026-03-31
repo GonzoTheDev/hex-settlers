@@ -155,14 +155,35 @@ export function playTimeUp() {
   osc.stop(ctx.currentTime + 0.8);
 }
 
-export function playPing() {
+// Each player gets a unique note in C major pentatonic (C5-E6)
+const PING_NOTES = [523, 659, 784, 1047, 1319, 1568]; // C5 E5 G5 C6 E6 G6
+
+// Map player colors to stable indices
+const colorNoteCache = new Map<string, number>();
+let nextNoteIndex = 0;
+
+function noteForColor(color: string): number {
+  if (!colorNoteCache.has(color)) {
+    colorNoteCache.set(color, nextNoteIndex % PING_NOTES.length);
+    nextNoteIndex++;
+  }
+  return PING_NOTES[colorNoteCache.get(color)!];
+}
+
+export function resetPingNotes() {
+  colorNoteCache.clear();
+  nextNoteIndex = 0;
+}
+
+export function playPing(playerColor?: string) {
   const ctx = getCtx();
+  const freq = playerColor ? noteForColor(playerColor) : PING_NOTES[0];
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.type = 'sine';
-  osc.frequency.value = 1047;
+  osc.frequency.value = freq;
   gain.gain.setValueAtTime(0.12, ctx.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
   osc.start(ctx.currentTime);
