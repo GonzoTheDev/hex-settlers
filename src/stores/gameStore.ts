@@ -606,6 +606,7 @@ interface GameStore {
     },
 
     startGame: (names, colors, timerSeconds, mapSize) => {
+      resetPingNotes();
       const ms = mapSize ?? get().mapSize;
       const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget, get().hideNumbers);
       const dm = deriveModeForLocal(state);
