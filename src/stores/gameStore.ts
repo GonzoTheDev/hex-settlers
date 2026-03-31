@@ -1025,7 +1025,7 @@ interface GameStore {
       const ns = Engine.resignPlayer(state, pid);
       const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
       set({ state: ns, ...dm });
-      session?.send('state_update', ns);
+      session?.send('state_update', compressState(ns));
       handleFinishedGame(ns);
     },
 
