@@ -197,7 +197,13 @@ interface GameStore {
   let _scheduleAiTurn: () => void = () => {};
 
   export const useGameStore = create<GameStore>()((set, get) => {
-  const broadcast = () => {
+  const broadcastCompressed = () => {
+    const { session, networkMode, state } = get();
+    if (networkMode === 'host' && session && state) {
+      session.send('state_update', compressState(state));
+    }
+  };
+  const broadcastFull = () => {
     const { session, networkMode, state } = get();
     if (networkMode === 'host' && session && state) {
       session.send('state_update', state);
