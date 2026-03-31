@@ -13,17 +13,37 @@ export class GameSession {
   private onAllLeft?: () => void;
   private emptyTimer: ReturnType<typeof setTimeout> | null = null;
   private uid: string;
+  private channelCode: string;
 
   constructor(code: string, onMsg: MsgCallback, opts?: { onAllLeft?: () => void }) {
     this.onMsg = onMsg;
     this.onAllLeft = opts?.onAllLeft;
     this.uid = crypto.randomUUID();
+    this.channelCode = code;
     this.channel = supabase.channel(`hex:${code}`, {
       config: { broadcast: { self: false }, presence: { key: this.uid } },
     });
   }
 
-  async connect() {
+  async connect(retries = 3) {
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        await this._tryConnect();
+        return;
+      } catch (e) {
+        if (attempt === retries) throw e;
+        // Remove failed channel and create a fresh one
+        supabase.removeChannel(this.channel);
+        const code = this.channelCode;
+        this.channel = supabase.channel(`hex:${code}`, {
+          config: { broadcast: { self: false }, presence: { key: this.uid } },
+        });
+        await new Promise(r => setTimeout(r, 1000 * attempt));
+      }
+    }
+  }
+
+  private _tryConnect() {
     this.channel.on('broadcast', { event: 'msg' }, ({ payload }: { payload: { type: string; data: unknown } }) => {
       this.onMsg(payload.type, payload.data);
     });
@@ -33,11 +53,9 @@ export class GameSession {
       const state = this.channel.presenceState();
       const count = Object.keys(state).length;
       
-      // If only this client remains (or fewer), start the empty timer
       if (count <= 1 && this.onAllLeft) {
         if (!this.emptyTimer) {
           this.emptyTimer = setTimeout(() => {
-            // Re-check presence before firing
             const current = Object.keys(this.channel.presenceState()).length;
             if (current <= 1 && this.onAllLeft) {
               this.onAllLeft();
@@ -46,7 +64,6 @@ export class GameSession {
           }, 60_000);
         }
       } else {
-        // Someone joined, cancel timer
         if (this.emptyTimer) {
           clearTimeout(this.emptyTimer);
           this.emptyTimer = null;
@@ -55,12 +72,17 @@ export class GameSession {
     });
 
     return new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Connection timeout')), 10_000);
       this.channel.subscribe(async (status: string) => {
         if (status === 'SUBSCRIBED') {
+          clearTimeout(timeout);
           await this.channel.track({ uid: this.uid });
           resolve();
         }
-        if (status === 'CHANNEL_ERROR') reject(new Error('Failed to connect'));
+        if (status === 'CHANNEL_ERROR') {
+          clearTimeout(timeout);
+          reject(new Error('Failed to connect'));
+        }
       });
     });
   }
