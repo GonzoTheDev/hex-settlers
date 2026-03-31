@@ -508,7 +508,7 @@ interface GameStore {
       } else if (type === 'ping') {
         const ping = data as Ping;
         set(s => ({ pings: [...s.pings, ping] }));
-        playPing();
+        playPing(ping.color);
         setTimeout(() => {
           set(s => ({ pings: s.pings.filter(p => p.id !== ping.id) }));
         }, 1500);
