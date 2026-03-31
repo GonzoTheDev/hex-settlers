@@ -309,7 +309,7 @@ interface GameStore {
       : deriveMode(ns, pid);
     set({ state: ns, ...dm });
     if (session && networkMode === 'host') {
-      session.send('state_update', ns);
+      session.send('state_update', compressState(ns));
     }
     handleFinishedGame(ns);
     scheduleAiTurn();
