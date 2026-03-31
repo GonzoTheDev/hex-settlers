@@ -13,11 +13,13 @@ export class GameSession {
   private onAllLeft?: () => void;
   private emptyTimer: ReturnType<typeof setTimeout> | null = null;
   private uid: string;
+  private channelCode: string;
 
   constructor(code: string, onMsg: MsgCallback, opts?: { onAllLeft?: () => void }) {
     this.onMsg = onMsg;
     this.onAllLeft = opts?.onAllLeft;
     this.uid = crypto.randomUUID();
+    this.channelCode = code;
     this.channel = supabase.channel(`hex:${code}`, {
       config: { broadcast: { self: false }, presence: { key: this.uid } },
     });
