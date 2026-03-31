@@ -1043,7 +1043,7 @@ interface GameStore {
 
       // Add locally
       set(s => ({ pings: [...s.pings, ping] }));
-      playPing();
+      playPing(ping.color);
       setTimeout(() => {
         set(s => ({ pings: s.pings.filter(p => p.id !== id) }));
       }, 1500);
