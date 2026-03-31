@@ -203,12 +203,6 @@ interface GameStore {
       session.send('state_update', compressState(state));
     }
   };
-  const broadcastFull = () => {
-    const { session, networkMode, state } = get();
-    if (networkMode === 'host' && session && state) {
-      session.send('state_update', state);
-    }
-  };
 
   const deriveMode = (state: GameState, pid: number): { mode: Mode; validTargets: string[] } => {
     if (state.phase === 'finished') return { mode: 'none', validTargets: [] };
