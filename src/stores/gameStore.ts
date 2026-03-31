@@ -505,7 +505,14 @@ interface GameStore {
       } else if (type === 'state_update') {
         // Skip state updates until reconnect handshake completes
         if (store.awaitingReconnect) return;
-        const state = data as GameState;
+        let state: GameState;
+        if (isCompressed(data)) {
+          const cached = store.state;
+          if (!cached) return; // Need full state first
+          state = decompressState(data, cached);
+        } else {
+          state = data as GameState;
+        }
         const dm = deriveMode(state, get().localPlayerId);
         set({ state, ...dm });
       } else if (type === 'trade_offer') {
