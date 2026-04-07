@@ -129,6 +129,7 @@ export interface GameState {
   numberVotes: Record<number, 'keep' | 'reroll'>;
   numberVoteComplete: boolean;
   stats: PlayerStats[];
+  cancelVote: { active: boolean; votes: Record<number, boolean>; initiator: number; initiationsUsed: Record<number, number> } | null;
 }
 
 export function emptyResources(): Record<ResourceType, number> {
