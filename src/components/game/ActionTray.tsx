@@ -19,7 +19,7 @@ export function ActionTray() {
   const mode = useGameStore(s => s.mode);
   const networkMode = useGameStore(s => s.networkMode);
   const localPlayerId = useGameStore(s => s.localPlayerId);
-  const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget, claimDesertReward } = useGameStore();
+  const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget, claimDesertReward, startCancelVote } = useGameStore();
   const [showBankTrade, setShowBankTrade] = useState(false);
   const [showPlayerTrade, setShowPlayerTrade] = useState(false);
   const [showDev, setShowDev] = useState(false);
@@ -145,6 +145,7 @@ export function ActionTray() {
         .filter(id => networkMode === 'local' || id === localPlayerId)
         .map(id => <DiscardDialog key={id} playerId={id} />)}
 
+      <CancelVoteBanner />
       <TradeOfferBanner />
 
       {showBankTrade && <TradeDialog onClose={() => setShowBankTrade(false)} />}
