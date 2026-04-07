@@ -359,6 +359,33 @@ interface GameStore {
       case 'submitDiscard': ns = Engine.discardHalf(state, pid, intent.cards); break;
       case 'selectStealTarget': ns = Engine.stealFromPlayer(state, intent.targetId); break;
       case 'resign': ns = Engine.resignPlayer(state, pid); break;
+      case 'startCancelVote': {
+        const used = state.cancelVote?.initiationsUsed ?? {};
+        if ((used[pid] ?? 0) >= 2 || state.cancelVote?.active) return;
+        ns = { ...state, cancelVote: { active: true, votes: { [pid]: true } as Record<number, boolean>, initiator: pid, initiationsUsed: { ...used, [pid]: (used[pid] ?? 0) + 1 } } };
+        ns.log = [...ns.log, `🗳️ ${state.players[pid].name} started a cancel vote`];
+        break;
+      }
+      case 'voteCancelGame': {
+        if (!state.cancelVote?.active || pid in state.cancelVote.votes) return;
+        ns = { ...state, cancelVote: { ...state.cancelVote, votes: { ...state.cancelVote.votes, [pid]: intent.approve } } };
+        const actives = ns.players.filter((p: any) => !p.resigned);
+        const total = actives.length;
+        const need = Math.ceil(total * 0.6);
+        const yes = Object.values(ns.cancelVote!.votes).filter((v: any) => v).length;
+        const no = Object.values(ns.cancelVote!.votes).filter((v: any) => !v).length;
+        const maxYes = yes + (total - Object.keys(ns.cancelVote!.votes).length);
+        if (yes >= need) {
+          ns.phase = 'finished' as any;
+          ns.winner = null;
+          ns.log = [...ns.log, '🗳️ Vote passed — game cancelled. No Elo changes.'];
+          ns.cancelVote = { ...ns.cancelVote!, active: false };
+        } else if (no > total - need || maxYes < need) {
+          ns.log = [...ns.log, '🗳️ Cancel vote failed — game continues.'];
+          ns.cancelVote = { ...ns.cancelVote!, active: false };
+        }
+        break;
+      }
       case 'proposeTrade': {
         const offer: TradeOffer = { fromPlayer: pid, offer: intent.offer, want: intent.want };
         set({ tradeOffer: offer });
