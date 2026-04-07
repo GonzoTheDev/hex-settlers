@@ -7,6 +7,7 @@ import { PlayerTradeDialog } from './PlayerTradeDialog';
 import { DevCardDialog } from './DevCardDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { TradeOfferBanner } from './TradeOfferBanner';
+import { CancelVoteBanner } from './CancelVoteBanner';
 import { TurnTimer } from './TurnTimer';
 import { GameStatsDialog } from './GameStatsDialog';
 import { playBell, playDiceRoll, playBuild, playWin } from '@/lib/sounds';
@@ -18,7 +19,7 @@ export function ActionTray() {
   const mode = useGameStore(s => s.mode);
   const networkMode = useGameStore(s => s.networkMode);
   const localPlayerId = useGameStore(s => s.localPlayerId);
-  const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget, claimDesertReward } = useGameStore();
+  const { rollDice, endTurn, enterBuildRoad, enterBuildSettlement, enterBuildCity, buyDevCard, cancelMode, selectStealTarget, claimDesertReward, startCancelVote } = useGameStore();
   const [showBankTrade, setShowBankTrade] = useState(false);
   const [showPlayerTrade, setShowPlayerTrade] = useState(false);
   const [showDev, setShowDev] = useState(false);
@@ -28,7 +29,7 @@ export function ActionTray() {
   const currentPlayer = state?.currentPlayer ?? 0;
   const phase = state?.phase ?? '';
   const isMyTurn = !state ? false : (networkMode === 'local' || currentPlayer === localPlayerId);
-
+  const isRanked = useGameStore(s => s.isRanked);
   useEffect(() => {
     if (!state) return;
     if (phase === 'finished' && prevPhase.current !== 'finished') {
@@ -68,6 +69,18 @@ export function ActionTray() {
       {state.phase === 'finished' && (
         <div className="flex justify-center">
           <GameStatsDialog />
+        </div>
+      )}
+
+      {state.phase !== 'finished' && isRanked && !state.cancelVote?.active && (() => {
+        const myId = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+        const used = state.cancelVote?.initiationsUsed?.[myId] ?? 0;
+        return used < 2 && !state.players[myId]?.resigned;
+      })() && (
+        <div className="flex justify-center">
+          <Button variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={startCancelVote}>
+            🗳️ Vote to Cancel Game
+          </Button>
         </div>
       )}
 
@@ -144,6 +157,7 @@ export function ActionTray() {
         .filter(id => networkMode === 'local' || id === localPlayerId)
         .map(id => <DiscardDialog key={id} playerId={id} />)}
 
+      <CancelVoteBanner />
       <TradeOfferBanner />
 
       {showBankTrade && <TradeDialog onClose={() => setShowBankTrade(false)} />}

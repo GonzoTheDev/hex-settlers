@@ -55,6 +55,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     numberVotes: {},
     numberVoteComplete: false,
     stats: playerNames.map(() => emptyPlayerStats()),
+    cancelVote: null,
   };
 }
 

@@ -186,6 +186,8 @@ interface GameStore {
   voteNumbers: (vote: 'keep' | 'reroll') => void;
   setHideNumbers: (hide: boolean) => void;
   addPing: (x: number, y: number) => void;
+  startCancelVote: () => void;
+  voteCancelGame: (approve: boolean) => void;
   spectateRoom: (code: string) => Promise<void>;
 }
 
@@ -357,6 +359,33 @@ interface GameStore {
       case 'submitDiscard': ns = Engine.discardHalf(state, pid, intent.cards); break;
       case 'selectStealTarget': ns = Engine.stealFromPlayer(state, intent.targetId); break;
       case 'resign': ns = Engine.resignPlayer(state, pid); break;
+      case 'startCancelVote': {
+        const used = state.cancelVote?.initiationsUsed ?? {};
+        if ((used[pid] ?? 0) >= 2 || state.cancelVote?.active) return;
+        ns = { ...state, cancelVote: { active: true, votes: { [pid]: true } as Record<number, boolean>, initiator: pid, initiationsUsed: { ...used, [pid]: (used[pid] ?? 0) + 1 } } };
+        ns.log = [...ns.log, `🗳️ ${state.players[pid].name} started a cancel vote`];
+        break;
+      }
+      case 'voteCancelGame': {
+        if (!state.cancelVote?.active || pid in state.cancelVote.votes) return;
+        ns = { ...state, cancelVote: { ...state.cancelVote, votes: { ...state.cancelVote.votes, [pid]: intent.approve } } };
+        const actives = ns.players.filter((p: any) => !p.resigned);
+        const total = actives.length;
+        const need = Math.ceil(total * 0.6);
+        const yes = Object.values(ns.cancelVote!.votes).filter((v: any) => v).length;
+        const no = Object.values(ns.cancelVote!.votes).filter((v: any) => !v).length;
+        const maxYes = yes + (total - Object.keys(ns.cancelVote!.votes).length);
+        if (yes >= need) {
+          ns.phase = 'finished' as any;
+          ns.winner = null;
+          ns.log = [...ns.log, '🗳️ Vote passed — game cancelled. No Elo changes.'];
+          ns.cancelVote = { ...ns.cancelVote!, active: false };
+        } else if (no > total - need || maxYes < need) {
+          ns.log = [...ns.log, '🗳️ Cancel vote failed — game continues.'];
+          ns.cancelVote = { ...ns.cancelVote!, active: false };
+        }
+        break;
+      }
       case 'proposeTrade': {
         const offer: TradeOffer = { fromPlayer: pid, offer: intent.offer, want: intent.want };
         set({ tradeOffer: offer });
@@ -1060,6 +1089,61 @@ interface GameStore {
       // Broadcast to others
       if (session && networkMode !== 'local') {
         session.send('ping', ping);
+      }
+    },
+
+    startCancelVote: () => {
+      const { state, networkMode, session, localPlayerId } = get();
+      if (!state || state.phase === 'finished') return;
+      const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+      if (networkMode === 'client') { session?.send('intent', { action: 'startCancelVote', playerId: pid }); return; }
+
+      // Check initiation limit (2 per player)
+      const used = state.cancelVote?.initiationsUsed ?? {};
+      if ((used[pid] ?? 0) >= 2) return;
+      if (state.cancelVote?.active) return; // vote already in progress
+
+      const ns = { ...state, cancelVote: { active: true, votes: { [pid]: true } as Record<number, boolean>, initiator: pid, initiationsUsed: { ...used, [pid]: (used[pid] ?? 0) + 1 } } };
+      ns.log = [...ns.log, `🗳️ ${state.players[pid].name} started a cancel vote`];
+      set({ state: ns });
+      broadcastCompressed();
+    },
+
+    voteCancelGame: (approve: boolean) => {
+      const { state, networkMode, session, localPlayerId, isRanked, playerAuthIds } = get();
+      if (!state || !state.cancelVote?.active) return;
+      const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+      if (networkMode === 'client') { session?.send('intent', { action: 'voteCancelGame', playerId: pid, approve }); return; }
+      if (pid in state.cancelVote.votes) return; // already voted
+
+      const ns = { ...state, cancelVote: { ...state.cancelVote, votes: { ...state.cancelVote.votes, [pid]: approve } } };
+      const activePlayers = ns.players.filter(p => !p.resigned);
+      const totalVoters = activePlayers.length;
+      const needed = Math.ceil(totalVoters * 0.6);
+      const yesCount = Object.values(ns.cancelVote.votes).filter(v => v).length;
+      const noCount = Object.values(ns.cancelVote.votes).filter(v => !v).length;
+      const maxPossibleYes = yesCount + (totalVoters - Object.keys(ns.cancelVote.votes).length);
+
+      if (yesCount >= needed) {
+        // Vote passed - cancel the game without elo changes
+        ns.phase = 'finished' as any;
+        ns.winner = null;
+        ns.log = [...ns.log, '🗳️ Vote passed — game cancelled. No Elo changes.'];
+        ns.cancelVote = { ...ns.cancelVote, active: false };
+        set({ state: ns });
+        broadcastCompressed();
+        // Update game session status without elo
+        const gsId = get().gameSessionId;
+        if (gsId) { updateGameStatus(gsId, 'cancelled'); }
+      } else if (noCount > totalVoters - needed || maxPossibleYes < needed) {
+        // Vote failed
+        ns.log = [...ns.log, '🗳️ Cancel vote failed — game continues.'];
+        ns.cancelVote = { ...ns.cancelVote, active: false };
+        set({ state: ns });
+        broadcastCompressed();
+      } else {
+        set({ state: ns });
+        broadcastCompressed();
       }
     },
 
