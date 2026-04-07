@@ -7,6 +7,7 @@ import { PlayerTradeDialog } from './PlayerTradeDialog';
 import { DevCardDialog } from './DevCardDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { TradeOfferBanner } from './TradeOfferBanner';
+import { CancelVoteBanner } from './CancelVoteBanner';
 import { TurnTimer } from './TurnTimer';
 import { GameStatsDialog } from './GameStatsDialog';
 import { playBell, playDiceRoll, playBuild, playWin } from '@/lib/sounds';
