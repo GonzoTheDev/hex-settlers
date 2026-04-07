@@ -186,6 +186,8 @@ interface GameStore {
   voteNumbers: (vote: 'keep' | 'reroll') => void;
   setHideNumbers: (hide: boolean) => void;
   addPing: (x: number, y: number) => void;
+  startCancelVote: () => void;
+  voteCancelGame: (approve: boolean) => void;
   spectateRoom: (code: string) => Promise<void>;
 }
 
