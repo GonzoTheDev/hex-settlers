@@ -29,7 +29,7 @@ export function ActionTray() {
   const currentPlayer = state?.currentPlayer ?? 0;
   const phase = state?.phase ?? '';
   const isMyTurn = !state ? false : (networkMode === 'local' || currentPlayer === localPlayerId);
-
+  const isRanked = useGameStore(s => s.isRanked);
   useEffect(() => {
     if (!state) return;
     if (phase === 'finished' && prevPhase.current !== 'finished') {
@@ -69,6 +69,18 @@ export function ActionTray() {
       {state.phase === 'finished' && (
         <div className="flex justify-center">
           <GameStatsDialog />
+        </div>
+      )}
+
+      {state.phase !== 'finished' && isRanked && !state.cancelVote?.active && (() => {
+        const myId = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+        const used = state.cancelVote?.initiationsUsed?.[myId] ?? 0;
+        return used < 2 && !state.players[myId]?.resigned;
+      })() && (
+        <div className="flex justify-center">
+          <Button variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={startCancelVote}>
+            🗳️ Vote to Cancel Game
+          </Button>
         </div>
       )}
 
