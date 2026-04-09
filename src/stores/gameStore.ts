@@ -364,8 +364,25 @@ interface GameStore {
       case 'startCancelVote': {
         const used = state.cancelVote?.initiationsUsed ?? {};
         if ((used[pid] ?? 0) >= 2 || state.cancelVote?.active) return;
-        ns = { ...state, cancelVote: { active: true, votes: { [pid]: true } as Record<number, boolean>, initiator: pid, initiationsUsed: { ...used, [pid]: (used[pid] ?? 0) + 1 }, startedAt: Date.now() } };
+        const cvVotes: Record<number, boolean> = { [pid]: true };
+        // AI bots auto-vote yes
+        const aiP = get().aiPlayers;
+        for (const [idStr] of Object.entries(aiP)) {
+          const aiId = Number(idStr);
+          if (!state.players[aiId]?.resigned) cvVotes[aiId] = true;
+        }
+        ns = { ...state, cancelVote: { active: true, votes: cvVotes, initiator: pid, initiationsUsed: { ...used, [pid]: (used[pid] ?? 0) + 1 }, startedAt: Date.now() } };
         ns.log = [...ns.log, `🗳️ ${state.players[pid].name} started a cancel vote`];
+        // Check if already passes
+        const cvActives = ns.players.filter((p: any) => !p.resigned);
+        const cvNeed = Math.ceil(cvActives.length * 0.6);
+        const cvYes = Object.values(ns.cancelVote!.votes).filter((v: any) => v).length;
+        if (cvYes >= cvNeed) {
+          ns.phase = 'finished' as any;
+          ns.winner = null;
+          ns.log = [...ns.log, '🗳️ Vote passed — game cancelled. No Elo changes.'];
+          ns.cancelVote = { ...ns.cancelVote!, active: false };
+        }
         break;
       }
       case 'voteCancelGame': {
