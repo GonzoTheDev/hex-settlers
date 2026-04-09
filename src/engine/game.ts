@@ -791,6 +791,10 @@ export function resignPlayer(state: GameState, playerId: number): GameState {
     }
     s.currentPlayer = order[nextIdx];
     s.phase = 'roll';
+    if (s.turnTimerSeconds) {
+      s.turnStartedAt = Date.now();
+      s.turnTimerPausedAt = null;
+    }
   }
   
   checkWinner(s);
