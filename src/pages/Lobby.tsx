@@ -386,7 +386,7 @@ const Lobby = () => {
                   Waiting for players…
                 </div>
               )}
-              {store.networkMode === 'host' && store.lobbyPlayers.length < 8 && (
+              {store.networkMode === 'host' && store.lobbyPlayers.length < 8 && !store.isRanked && (
                 <AiPlayerAdder />
               )}
             </div>
