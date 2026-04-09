@@ -362,7 +362,7 @@ interface GameStore {
       case 'startCancelVote': {
         const used = state.cancelVote?.initiationsUsed ?? {};
         if ((used[pid] ?? 0) >= 2 || state.cancelVote?.active) return;
-        ns = { ...state, cancelVote: { active: true, votes: { [pid]: true } as Record<number, boolean>, initiator: pid, initiationsUsed: { ...used, [pid]: (used[pid] ?? 0) + 1 } } };
+        ns = { ...state, cancelVote: { active: true, votes: { [pid]: true } as Record<number, boolean>, initiator: pid, initiationsUsed: { ...used, [pid]: (used[pid] ?? 0) + 1 }, startedAt: Date.now() } };
         ns.log = [...ns.log, `🗳️ ${state.players[pid].name} started a cancel vote`];
         break;
       }
@@ -1093,7 +1093,7 @@ interface GameStore {
     },
 
     startCancelVote: () => {
-      const { state, networkMode, session, localPlayerId } = get();
+      const { state, networkMode, session, localPlayerId, aiPlayers } = get();
       if (!state || state.phase === 'finished') return;
       const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
       if (networkMode === 'client') { session?.send('intent', { action: 'startCancelVote', playerId: pid }); return; }
@@ -1103,8 +1103,30 @@ interface GameStore {
       if ((used[pid] ?? 0) >= 2) return;
       if (state.cancelVote?.active) return; // vote already in progress
 
-      const ns = { ...state, cancelVote: { active: true, votes: { [pid]: true } as Record<number, boolean>, initiator: pid, initiationsUsed: { ...used, [pid]: (used[pid] ?? 0) + 1 } } };
+      const votes: Record<number, boolean> = { [pid]: true };
+      // AI bots auto-vote yes
+      for (const [idStr] of Object.entries(aiPlayers)) {
+        const aiId = Number(idStr);
+        if (!state.players[aiId]?.resigned) votes[aiId] = true;
+      }
+
+      const ns: GameState = { ...state, cancelVote: { active: true, votes, initiator: pid, initiationsUsed: { ...used, [pid]: (used[pid] ?? 0) + 1 }, startedAt: Date.now() } };
       ns.log = [...ns.log, `🗳️ ${state.players[pid].name} started a cancel vote`];
+
+      // Check if vote already passes with bot votes
+      const activePlayers = ns.players.filter(p => !p.resigned);
+      const totalVoters = activePlayers.length;
+      const needed = Math.ceil(totalVoters * 0.6);
+      const yesCount = Object.values(ns.cancelVote!.votes).filter(v => v).length;
+      if (yesCount >= needed) {
+        ns.phase = 'finished' as any;
+        ns.winner = null;
+        ns.log = [...ns.log, '🗳️ Vote passed — game cancelled. No Elo changes.'];
+        ns.cancelVote = { ...ns.cancelVote!, active: false };
+        const gsId = get().gameSessionId;
+        if (gsId) { updateGameStatus(gsId, 'cancelled'); }
+      }
+
       set({ state: ns });
       broadcastCompressed();
     },
