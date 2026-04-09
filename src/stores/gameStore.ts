@@ -643,7 +643,21 @@ interface GameStore {
       get().session?.send('lobby_update', updated);
     },
 
-    setIsRanked: (ranked) => set({ isRanked: ranked }),
+    setIsRanked: (ranked) => {
+      if (ranked) {
+        // Remove all AI players when switching to ranked
+        const { lobbyPlayers, aiPlayers } = get();
+        const aiIndices = Object.keys(aiPlayers).map(Number).sort((a, b) => b - a);
+        let updated = [...lobbyPlayers];
+        const newAi: Record<number, AiDifficulty> = {};
+        for (const idx of aiIndices) {
+          updated = updated.filter((_, i) => i !== idx);
+        }
+        set({ isRanked: ranked, lobbyPlayers: updated, aiPlayers: newAi });
+      } else {
+        set({ isRanked: ranked });
+      }
+    },
     setPlayerAuthId: (playerIndex, authId) => set(s => ({ playerAuthIds: { ...s.playerAuthIds, [playerIndex]: authId } })),
     setLobbyTimerSeconds: (seconds) => set({ turnTimerSeconds: seconds }),
     setMapSize: (size) => set({ mapSize: size }),
