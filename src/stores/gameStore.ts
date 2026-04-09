@@ -268,7 +268,7 @@ interface GameStore {
     const currentPid = state.currentPlayer;
     const difficulty = aiPlayers[currentPid];
 
-    // AI discards during robber_discard
+    // AI discards during robber_discard — handle ALL pending AI discards
     if (state.phase === 'robber_discard') {
       const aiDiscarder = state.pendingDiscards.find(id => aiPlayers[id] !== undefined);
       if (aiDiscarder !== undefined) {
@@ -276,6 +276,8 @@ interface GameStore {
         aiTimeout = setTimeout(() => {
           const s = get().state;
           if (!s || s.phase !== 'robber_discard') return;
+          // Make sure this AI player is still in pendingDiscards
+          if (!s.pendingDiscards.includes(aiDiscarder)) { scheduleAiTurn(); return; }
           const ns = aiStep(s, diff);
           if (ns) applyAiState(ns);
         }, getAiDelay(diff));
