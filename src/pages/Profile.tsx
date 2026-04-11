@@ -193,6 +193,30 @@ const Profile = () => {
     await refreshProfile();
   };
 
+  const handleResetStats = async () => {
+    if (!confirm('Are you sure you want to reset all your stats, elo, and game history? This cannot be undone.')) return;
+    if (!confirm('This is your last chance. Reset everything?')) return;
+    setResetting(true);
+    try {
+      // Delete game history
+      await supabase.from('game_history').delete().eq('user_id', user.id);
+      // Reset profile stats
+      await supabase.from('profiles').update({
+        elo: 1000,
+        games_played: 0,
+        games_won: 0,
+        losses: 0,
+        updated_at: new Date().toISOString(),
+      }).eq('id', user.id);
+      toast.success('Stats reset successfully!');
+      await refreshProfile();
+    } catch {
+      toast.error('Failed to reset stats');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   const handleSignOut = async () => {
     await signOut();
     navigate('/');
