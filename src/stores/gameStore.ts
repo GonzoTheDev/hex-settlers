@@ -477,6 +477,7 @@ interface GameStore {
            store.session?.send('lobby_map_size', { mapSize: get().mapSize });
            store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
            store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
+           store.session?.send('lobby_six_seven', { sixSevenMode: get().sixSevenMode });
         } else {
           if (store.lobbyPlayers.length >= 8) return;
           // Reject guests from ranked lobbies
