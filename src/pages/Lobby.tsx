@@ -461,6 +461,17 @@ const Lobby = () => {
                     }}
                   />
                 </div>
+
+                <div className="flex items-center justify-between px-2">
+                  <label className="text-sm font-medium text-card-foreground">🎲 6-7 Mode</label>
+                  <Switch
+                    checked={store.sixSevenMode}
+                    onCheckedChange={(checked) => {
+                      store.setSixSevenMode(checked);
+                      store.session?.send('lobby_six_seven', { sixSevenMode: checked });
+                    }}
+                  />
+                </div>
               </>
             )}
 
@@ -470,6 +481,7 @@ const Lobby = () => {
                 {store.turnTimerSeconds && <p>⏱ Turn timer: {store.turnTimerSeconds >= 60 ? `${store.turnTimerSeconds / 60}m` : `${store.turnTimerSeconds}s`}</p>}
                 <p>🏆 Victory: {store.vpTarget} VP</p>
                 {store.hideNumbers && <p>🙈 Numbers hidden during setup</p>}
+                {store.sixSevenMode && <p>🎲 6-7 Mode enabled</p>}
               </div>
             )}
 
