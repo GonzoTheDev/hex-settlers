@@ -662,6 +662,7 @@ interface GameStore {
     setMapSize: (size) => set({ mapSize: size }),
     setVpTarget: (vp) => set({ vpTarget: vp }),
     setHideNumbers: (hide) => set({ hideNumbers: hide }),
+    setSixSevenMode: (enabled) => set({ sixSevenMode: enabled }),
 
     setLobbyPlayerColor: (playerIndex, color) => {
       const { lobbyPlayers, networkMode, session } = get();
