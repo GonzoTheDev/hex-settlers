@@ -126,6 +126,7 @@ export interface GameState {
   turnOrder: number[];
   vpTarget: number;
   hideNumbers: boolean;
+  sixSevenMode: boolean;
   stats: PlayerStats[];
   cancelVote: { active: boolean; votes: Record<number, boolean>; initiator: number; initiationsUsed: Record<number, number>; startedAt: number } | null;
 }
