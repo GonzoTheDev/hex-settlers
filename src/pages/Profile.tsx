@@ -27,6 +27,7 @@ interface GameHistoryEntry {
   elo_change: number;
   is_winner: boolean;
   map_size: string | null;
+  points: number;
 }
 
 function GameHistoryTab({ userId }: { userId: string }) {
@@ -79,11 +80,13 @@ function GameHistoryTab({ userId }: { userId: string }) {
               </div>
             </div>
             <div className="flex flex-col items-end">
-              <span className={`flex items-center gap-0.5 text-sm font-bold ${g.elo_change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                {g.elo_change >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-                {g.elo_change >= 0 ? '+' : ''}{g.elo_change}
+              <span className="flex items-center gap-0.5 text-sm font-bold text-amber-400">
+                +{g.points} pts
               </span>
-              <span className="text-[10px] text-muted-foreground">{g.elo_before} → {g.elo_after}</span>
+              <span className={`flex items-center gap-0.5 text-[11px] ${g.elo_change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                {g.elo_change >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                {g.elo_change >= 0 ? '+' : ''}{g.elo_change} elo
+              </span>
             </div>
           </div>
         );
