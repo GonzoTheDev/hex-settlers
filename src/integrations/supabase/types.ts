@@ -113,6 +113,7 @@ export type Database = {
           placement: number
           played_at: string
           player_count: number
+          points: number
           user_id: string
         }
         Insert: {
@@ -126,6 +127,7 @@ export type Database = {
           placement: number
           played_at?: string
           player_count: number
+          points?: number
           user_id: string
         }
         Update: {
@@ -139,6 +141,7 @@ export type Database = {
           placement?: number
           played_at?: string
           player_count?: number
+          points?: number
           user_id?: string
         }
         Relationships: []
