@@ -18,11 +18,13 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
   console.log('[Elo] updateEloAfterGame called. winnerId:', winnerId, 'playerAuthIds:', playerAuthIds);
   if (winnerId === null || winnerId === undefined) return undefined;
 
-  // Tiebreaker helper: total resources in hand, then total buildings on board
+  // Tiebreaker helper: buildings placed first, then total resources collected
   const tieScore = (p: PlayerState): number => {
-    const totalRes = (Object.values(p.resources) as number[]).reduce((s, v) => s + v, 0);
     const buildings = ((5 - p.settlementsLeft) * 1) + ((4 - p.citiesLeft) * 2) + (15 - p.roadsLeft);
-    return totalRes * 1000 + buildings; // resources first, buildings as secondary
+    const totalResCollected = state.stats && state.stats[p.id]
+      ? (Object.values(state.stats[p.id].resourcesReceived) as number[]).reduce((s, v) => s + v, 0)
+      : (Object.values(p.resources) as number[]).reduce((s, v) => s + v, 0);
+    return buildings * 10000 + totalResCollected; // buildings first, resources collected as secondary
   };
 
   // Order: winner first, then active players by VP desc + tiebreakers, then resigned by resignation order
