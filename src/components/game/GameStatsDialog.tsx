@@ -52,13 +52,24 @@ export function GameStatsDialog() {
     return eloChanges[authId] ?? null;
   };
 
-  // Sort players: winner first, active by VP desc, resigned by resignation order (first resigned = last)
+  // Tiebreaker: buildings placed first, then total resources collected
+  const tieScore = (p: typeof players[0]): number => {
+    const buildings = ((5 - p.settlementsLeft) * 1) + ((4 - p.citiesLeft) * 2) + (15 - p.roadsLeft);
+    const totalResCollected = hasStats
+      ? (Object.values(state.stats[p.id].resourcesReceived) as number[]).reduce((s, v) => s + v, 0)
+      : (Object.values(p.resources) as number[]).reduce((s, v) => s + v, 0);
+    return buildings * 10000 + totalResCollected;
+  };
+
+  // Sort players: winner first, active by VP desc + tiebreakers, resigned last
   const sortedPlayers = [...players].sort((a, b) => {
     if (state.winner === a.id) return -1;
     if (state.winner === b.id) return 1;
     if (a.resigned !== b.resigned) return a.resigned ? 1 : -1;
     if (a.resigned && b.resigned) return (b.resignedAt ?? 0) - (a.resignedAt ?? 0);
-    return Engine.getVictoryPoints(state, b.id) - Engine.getVictoryPoints(state, a.id);
+    const vpDiff = Engine.getVictoryPoints(state, b.id) - Engine.getVictoryPoints(state, a.id);
+    if (vpDiff !== 0) return vpDiff;
+    return tieScore(b) - tieScore(a);
   });
 
   return (
