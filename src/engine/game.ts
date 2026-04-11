@@ -246,9 +246,15 @@ export function rollDice(state: GameState): GameState {
   if (state.sixSevenMode) {
     // In 6-7 mode, only roll 6 or 7 (50/50)
     if (Math.random() < 0.5) {
-      d1 = 3; d2 = 3; roll = 6;
+      // Roll a 6: pick a random valid combo (1+5, 2+4, 3+3, 4+2, 5+1)
+      const combos: [number, number][] = [[1,5],[2,4],[3,3],[4,2],[5,1]];
+      [d1, d2] = combos[Math.floor(Math.random() * combos.length)];
+      roll = 6;
     } else {
-      d1 = 4; d2 = 3; roll = 7;
+      // Roll a 7: pick a random valid combo (1+6, 2+5, 3+4, 4+3, 5+2, 6+1)
+      const combos: [number, number][] = [[1,6],[2,5],[3,4],[4,3],[5,2],[6,1]];
+      [d1, d2] = combos[Math.floor(Math.random() * combos.length)];
+      roll = 7;
     }
   } else {
     d1 = Math.floor(Math.random() * 6) + 1;
