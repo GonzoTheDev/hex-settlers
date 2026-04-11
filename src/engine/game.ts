@@ -113,6 +113,11 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
     if (rerollCount > keepCount) {
       s.log = [...s.log, '🗳️ Majority voted to re-roll! Generating new map...'];
       const newHexes = generateHexes(s.mapSize);
+      if (s.sixSevenMode) {
+        for (const hex of newHexes) {
+          if (hex.terrain !== 'desert') hex.number = 6;
+        }
+      }
       const { vertices, edges } = buildTopology(newHexes, s.hexSize, s.mapSize);
       s.hexes = newHexes;
       s.vertices = vertices;
