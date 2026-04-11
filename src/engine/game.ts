@@ -53,7 +53,6 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     vpTarget,
     hideNumbers,
     stats: playerNames.map(() => emptyPlayerStats()),
-    stats: playerNames.map(() => emptyPlayerStats()),
     cancelVote: null,
   };
 }
