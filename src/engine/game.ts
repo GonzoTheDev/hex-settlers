@@ -23,9 +23,18 @@ function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard', vpTarget: number = 10, hideNumbers: boolean = false): GameState {
+export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard', vpTarget: number = 10, hideNumbers: boolean = false, sixSevenMode: boolean = false): GameState {
   const size = hexSizeForMap(mapSize);
   const hexes = generateHexes(mapSize);
+
+  // In 6-7 mode, set all non-desert hex numbers to 6
+  if (sixSevenMode) {
+    for (const hex of hexes) {
+      if (hex.terrain !== 'desert') {
+        hex.number = 6;
+      }
+    }
+  }
   const { vertices, edges } = buildTopology(hexes, size, mapSize);
   const desertHex = hexes.find(h => h.terrain === 'desert')!;
 
@@ -52,6 +61,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     turnOrder: playerNames.map((_, i) => i),
     vpTarget,
     hideNumbers,
+    sixSevenMode,
     stats: playerNames.map(() => emptyPlayerStats()),
     cancelVote: null,
   };
@@ -227,9 +237,19 @@ export function placeSetupRoad(state: GameState, ek: string): GameState {
 
 export function rollDice(state: GameState): GameState {
   if (state.phase === 'finished') return state;
-  const d1 = Math.floor(Math.random() * 6) + 1;
-  const d2 = Math.floor(Math.random() * 6) + 1;
-  const roll = d1 + d2;
+  let d1: number, d2: number, roll: number;
+  if (state.sixSevenMode) {
+    // In 6-7 mode, only roll 6 or 7 (50/50)
+    if (Math.random() < 0.5) {
+      d1 = 3; d2 = 3; roll = 6;
+    } else {
+      d1 = 4; d2 = 3; roll = 7;
+    }
+  } else {
+    d1 = Math.floor(Math.random() * 6) + 1;
+    d2 = Math.floor(Math.random() * 6) + 1;
+    roll = d1 + d2;
+  }
   const s = deepClone(state);
   s.dice = [d1, d2];
   s.rolledDoubles = d1 === d2;
