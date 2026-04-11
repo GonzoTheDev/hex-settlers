@@ -183,7 +183,7 @@ interface GameStore {
   rejectTrade: () => void;
   resign: () => void;
   voteMap: (vote: 'keep' | 'reroll') => void;
-  voteNumbers: (vote: 'keep' | 'reroll') => void;
+  
   setHideNumbers: (hide: boolean) => void;
   addPing: (x: number, y: number) => void;
   startCancelVote: () => void;
@@ -208,7 +208,7 @@ interface GameStore {
 
   const deriveMode = (state: GameState, pid: number): { mode: Mode; validTargets: string[] } => {
     if (state.phase === 'finished') return { mode: 'none', validTargets: [] };
-    if (state.phase === 'map_vote' || state.phase === 'number_vote') return { mode: 'none', validTargets: [] };
+    if (state.phase === 'map_vote') return { mode: 'none', validTargets: [] };
     if (state.currentPlayer !== pid && state.phase !== 'robber_discard') {
       return { mode: 'none', validTargets: [] };
     }
@@ -288,7 +288,7 @@ interface GameStore {
     // AI does NOT vote during map_vote / number_vote — they auto-vote via engine
     // So skip scheduling for vote phases entirely
 
-    if (state.phase === 'map_vote' || state.phase === 'number_vote') return;
+    if (state.phase === 'map_vote') return;
     if (difficulty === undefined) return;
 
     aiTimeout = setTimeout(() => {
@@ -325,10 +325,6 @@ interface GameStore {
     switch (intent.action) {
       case 'voteMap':
         ns = Engine.voteMap(state, pid, intent.vote, new Set(Object.keys(get().aiPlayers).map(Number)));
-        break;
-      case 'voteNumbers':
-        ns = Engine.voteNumbers(state, pid, intent.vote, new Set(Object.keys(get().aiPlayers).map(Number)));
-        break;
         break;
       case 'rollDice':
         if (state.currentPlayer === pid && state.phase === 'roll') ns = Engine.rollDice(state);
@@ -778,25 +774,6 @@ interface GameStore {
       scheduleAiTurn();
     },
 
-    voteNumbers: (vote) => {
-      const { state, networkMode, session, localPlayerId } = get();
-      if (!state || state.phase !== 'number_vote') return;
-
-      if (networkMode === 'client') {
-        session?.send('intent', { action: 'voteNumbers', playerId: localPlayerId, vote });
-        return;
-      }
-
-      const aiIds = new Set(Object.keys(get().aiPlayers).map(Number));
-      const pid = networkMode === 'local' ? 
-        state.players.find(p => !aiIds.has(p.id) && state.numberVotes[p.id] === undefined)?.id ?? 0 
-        : localPlayerId;
-      const ns = Engine.voteNumbers(state, pid, vote, aiIds);
-      const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
-      set({ state: ns, ...dm });
-      broadcastCompressed();
-      scheduleAiTurn();
-    },
     onVertexClick: (key) => {
       const { state, mode, validTargets } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;

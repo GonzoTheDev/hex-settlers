@@ -5,7 +5,6 @@ import { ActionTray } from '@/components/game/ActionTray';
 import { GameLog } from '@/components/game/GameLog';
 import { BuildCostsCard } from '@/components/game/BuildCostsCard';
 import { MapVoteBanner } from '@/components/game/MapVoteBanner';
-import { NumberVoteBanner } from '@/components/game/NumberVoteBanner';
 import { useGameStore } from '@/stores/gameStore';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -52,7 +51,6 @@ const Game = () => {
   const myPlayer = isSpectator ? null : (networkMode === 'local' ? state.players[state.currentPlayer] : state.players[localPlayerId]);
   const showResign = !isSpectator && state.phase !== 'finished' && !myPlayer?.resigned;
   const isMapVote = state.phase === 'map_vote';
-  const isNumberVote = state.phase === 'number_vote';
 
   const sidebarContent = (
     <>
@@ -85,8 +83,6 @@ const Game = () => {
 
       {!isSpectator && (isMapVote ? (
         <MapVoteBanner />
-      ) : isNumberVote ? (
-        <NumberVoteBanner />
       ) : (
         <ActionTray />
       ))}
@@ -146,7 +142,7 @@ const Game = () => {
                       <span className="font-mono font-bold tracking-widest text-accent text-sm">{roomCode}</span>
                     </div>
                   )}
-                  {isMapVote ? <MapVoteBanner /> : isNumberVote ? <NumberVoteBanner /> : <ActionTray />}
+                  {isMapVote ? <MapVoteBanner /> : <ActionTray />}
                 </>
               )}
               {mobilePanel === 'players' && <PlayerPanel />}

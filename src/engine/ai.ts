@@ -35,7 +35,6 @@ export function aiStep(state: GameState, difficulty: AiDifficulty): GameState | 
 
   switch (state.phase) {
     case 'map_vote':
-    case 'number_vote':
       return null; // AI votes are handled automatically by the engine
 
     case 'setup_settlement':
