@@ -4,8 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 type TimeFilter = 'weekly' | 'monthly' | 'yearly' | 'all';
 
@@ -13,10 +13,10 @@ interface LeaderboardEntry {
   id: string;
   username: string;
   avatar_url: string | null;
-  elo: number;
+  total_points: number;
   games_played: number;
-  games_won: number;
-  losses: number;
+  wins: number;
+  elo: number;
 }
 
 const Leaderboard = () => {
@@ -32,32 +32,79 @@ const Leaderboard = () => {
 
   const fetchLeaderboard = async () => {
     setLoading(true);
-    // For all-time, just sort by elo. For time-based, we still sort by elo
-    // but could filter by recent activity (using updated_at).
-    let query = supabase
-      .from('profiles')
-      .select('id, username, avatar_url, elo, games_played, games_won, losses')
-      .gt('games_played', 0)
-      .order('elo', { ascending: false })
-      .limit(100);
 
+    let since: string | null = null;
     if (filter !== 'all') {
       const now = new Date();
-      let since: Date;
       switch (filter) {
-        case 'weekly': since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); break;
-        case 'monthly': since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000); break;
-        case 'yearly': since = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000); break;
+        case 'weekly': since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString(); break;
+        case 'monthly': since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString(); break;
+        case 'yearly': since = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString(); break;
       }
-      query = query.gte('updated_at', since!.toISOString());
     }
 
-    const { data } = await query;
-    setEntries((data as LeaderboardEntry[]) ?? []);
+    // Query game_history, aggregate points per user, join with profiles
+    let query = supabase
+      .from('game_history')
+      .select('user_id, points, is_winner, played_at');
+
+    if (since) {
+      query = query.gte('played_at', since);
+    }
+
+    const { data: history } = await query;
+
+    if (!history || history.length === 0) {
+      setEntries([]);
+      setLoading(false);
+      return;
+    }
+
+    // Aggregate by user
+    const userMap = new Map<string, { points: number; games: number; wins: number }>();
+    for (const row of history) {
+      const existing = userMap.get(row.user_id) || { points: 0, games: 0, wins: 0 };
+      existing.points += row.points;
+      existing.games += 1;
+      if (row.is_winner) existing.wins += 1;
+      userMap.set(row.user_id, existing);
+    }
+
+    // Fetch profiles for these users
+    const userIds = Array.from(userMap.keys());
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, username, avatar_url, elo')
+      .in('id', userIds);
+
+    if (!profiles) {
+      setEntries([]);
+      setLoading(false);
+      return;
+    }
+
+    const result: LeaderboardEntry[] = profiles
+      .map(p => {
+        const stats = userMap.get(p.id);
+        if (!stats) return null;
+        return {
+          id: p.id,
+          username: p.username,
+          avatar_url: p.avatar_url,
+          total_points: stats.points,
+          games_played: stats.games,
+          wins: stats.wins,
+          elo: p.elo,
+        };
+      })
+      .filter(Boolean) as LeaderboardEntry[];
+
+    result.sort((a, b) => b.total_points - a.total_points);
+    setEntries(result.slice(0, 100));
     setLoading(false);
   };
 
-  const getRankEmoji = (rank: number) => {
+  const getRankDisplay = (rank: number) => {
     if (rank === 0) return '🥇';
     if (rank === 1) return '🥈';
     if (rank === 2) return '🥉';
@@ -81,7 +128,7 @@ const Leaderboard = () => {
       <div className="max-w-2xl w-full space-y-6 relative z-10">
         <header className="text-center">
           <h1 className="text-4xl font-black text-white drop-shadow-lg mb-2">🏆 Leaderboard</h1>
-          <p className="text-white/70">Top ranked Hex Settlers players</p>
+          <p className="text-white/70">Top ranked Hex Settlers players by points</p>
         </header>
 
         <Card className="bg-card/95 backdrop-blur-sm">
@@ -97,10 +144,18 @@ const Leaderboard = () => {
           </CardHeader>
 
           <CardContent className="space-y-1">
+            {/* Points legend */}
+            <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground pb-2 border-b border-border mb-2">
+              <span>🥇 10pts</span>
+              <span>🥈 6pts</span>
+              <span>🥉 3pts</span>
+              <span>4th 1pt</span>
+            </div>
+
             {loading ? (
               <p className="text-center text-muted-foreground py-8">Loading…</p>
             ) : entries.length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">No ranked players yet. Play some ranked games!</p>
+              <p className="text-center text-muted-foreground py-8">No ranked games played yet!</p>
             ) : (
               entries.map((entry, i) => {
                 const tier = getEloTier(entry.elo);
@@ -112,7 +167,7 @@ const Leaderboard = () => {
                     className={`flex items-center gap-3 p-3 rounded-lg transition-colors cursor-pointer ${isMe ? 'bg-primary/10 border border-primary/30' : 'hover:bg-secondary/50'}`}
                   >
                     <span className="w-10 text-center font-bold text-lg">
-                      {getRankEmoji(i)}
+                      {getRankDisplay(i)}
                     </span>
                     <Avatar className="w-9 h-9 border border-border">
                       <AvatarImage src={entry.avatar_url ?? undefined} />
@@ -125,12 +180,12 @@ const Leaderboard = () => {
                         {entry.username}
                         {isMe && <span className="text-xs text-muted-foreground ml-1">(you)</span>}
                       </p>
-                      <p className={`text-xs ${tier.color} font-medium`}>{tier.name}</p>
+                      <p className={`text-xs ${tier.color} font-medium`}>{tier.name} · {entry.elo} ELO</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-black text-lg text-card-foreground">{entry.elo}</p>
+                      <p className="font-black text-lg text-card-foreground">{entry.total_points}<span className="text-xs font-normal text-muted-foreground ml-1">pts</span></p>
                       <p className="text-xs text-muted-foreground">
-                        {entry.games_won}W / {entry.losses}L
+                        {entry.wins}W / {entry.games_played - entry.wins}L
                       </p>
                     </div>
                   </div>
