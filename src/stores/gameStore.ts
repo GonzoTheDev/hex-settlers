@@ -18,27 +18,54 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
   console.log('[Elo] updateEloAfterGame called. winnerId:', winnerId, 'playerAuthIds:', playerAuthIds);
   if (winnerId === null || winnerId === undefined) return undefined;
 
-  // Order: winner first, then active players by VP desc, then resigned players by resignation order (last resigned = higher placement)
+  // Tiebreaker helper: total resources in hand, then total buildings on board
+  const tieScore = (p: PlayerState): number => {
+    const totalRes = Object.values(p.resources).reduce((s, v) => s + v, 0);
+    const buildings = (5 - p.settlementsLeft) * 1 + (4 - p.citiesLeft) * 2 + (15 - p.roadsLeft);
+    return totalRes * 1000 + buildings; // resources first, buildings as secondary
+  };
+
+  // Order: winner first, then active players by VP desc + tiebreakers, then resigned by resignation order
   const sorted = [...state.players].sort((a, b) => {
     if (a.id === winnerId) return -1;
     if (b.id === winnerId) return 1;
     if (a.resigned !== b.resigned) return a.resigned ? 1 : -1;
     // Both resigned: later resignation = better placement (lower resignedAt = resigned first = last place)
     if (a.resigned && b.resigned) return (b.resignedAt ?? 0) - (a.resignedAt ?? 0);
-    return getVictoryPoints(state, b.id) - getVictoryPoints(state, a.id);
+    const vpDiff = getVictoryPoints(state, b.id) - getVictoryPoints(state, a.id);
+    if (vpDiff !== 0) return vpDiff;
+    // Tiebreaker: total resources, then buildings
+    return tieScore(b) - tieScore(a);
   });
 
-  let placement = 1;
+  // Assign placements — tied players (same VP + tiebreaker score) share placement
   const players: { userId: string; placement: number }[] = [];
   let winnerUserId: string | null = null;
 
-  for (const p of sorted) {
+  for (let i = 0; i < sorted.length; i++) {
+    const p = sorted[i];
     const authId = playerAuthIds[p.id];
     console.log('[Elo] Player', p.id, p.name, '-> authId:', authId);
     if (!authId) continue; // Skip players without auth (not signed in)
     if (p.id === winnerId) winnerUserId = authId;
-    players.push({ userId: authId, placement });
-    placement++;
+
+    // Determine placement: share with previous if same VP + tiebreaker + same resigned status
+    let myPlacement = i + 1;
+    if (i > 0 && p.id !== winnerId) {
+      const prev = sorted[i - 1];
+      const sameResigned = p.resigned === prev.resigned;
+      const sameVP = !p.resigned && !prev.resigned && getVictoryPoints(state, p.id) === getVictoryPoints(state, prev.id);
+      const sameTie = sameVP && tieScore(p) === tieScore(prev);
+      const sameResignOrder = p.resigned && prev.resigned && p.resignedAt === prev.resignedAt;
+      if (sameResigned && (sameTie || sameResignOrder)) {
+        // Find the placement of the previous player in our list
+        const prevAuth = playerAuthIds[prev.id];
+        const prevEntry = players.find(e => e.userId === prevAuth);
+        if (prevEntry) myPlacement = prevEntry.placement;
+      }
+    }
+
+    players.push({ userId: authId, placement: myPlacement });
   }
 
   console.log('[Elo] Final players list:', players, 'winnerUserId:', winnerUserId);
