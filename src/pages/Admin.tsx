@@ -68,6 +68,7 @@ function AdminLogin({ onLogin }: { onLogin: (pw: string) => void }) {
 
 export default function Admin() {
   const [password, setPassword] = useState<string | null>(() => sessionStorage.getItem('admin_pw'));
+  const [verified, setVerified] = useState(false);
   const [games, setGames] = useState<GameSession[]>([]);
   const [blocked, setBlocked] = useState<BlockedIP[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -96,6 +97,7 @@ export default function Admin() {
     if (res.status === 401) {
       toast.error('Invalid password');
       setPassword(null);
+      setVerified(false);
       sessionStorage.removeItem('admin_pw');
       throw new Error('Unauthorized');
     }
@@ -113,6 +115,7 @@ export default function Admin() {
       setGames(dashboard.games ?? []);
       setBlocked(dashboard.blocked ?? []);
       setUsers(userResult.users ?? []);
+      setVerified(true);
     } catch {
       // handled in apiCall
     } finally {
@@ -123,10 +126,10 @@ export default function Admin() {
   useEffect(() => { fetchData(); }, [fetchData]);
 
   useEffect(() => {
-    if (!password) return;
+    if (!password || !verified) return;
     const interval = setInterval(fetchData, 15000);
     return () => clearInterval(interval);
-  }, [password, fetchData]);
+  }, [password, verified, fetchData]);
 
   const handleLogin = (pw: string) => {
     setPassword(pw);
@@ -192,7 +195,40 @@ export default function Admin() {
     }
   };
 
+  const handleResetPlayer = async (userId: string, username: string) => {
+    if (!confirm(`Are you sure you want to reset all stats and game history for ${username}? This cannot be undone.`)) return;
+    try {
+      await apiCall('reset_player', 'POST', { user_id: userId });
+      toast.success(`${username}'s stats have been reset`);
+      fetchData();
+    } catch {
+      toast.error('Failed to reset player');
+    }
+  };
+
+  const handleDeletePlayer = async (userId: string, username: string) => {
+    if (!confirm(`Are you sure you want to PERMANENTLY DELETE ${username}'s account? This cannot be undone.`)) return;
+    if (!confirm(`This is your last chance. Delete ${username} forever?`)) return;
+    try {
+      await apiCall('delete_player', 'POST', { user_id: userId });
+      toast.success(`${username}'s account has been deleted`);
+      fetchData();
+    } catch {
+      toast.error('Failed to delete player');
+    }
+  };
+
+  // Show login if no password
   if (!password) return <AdminLogin onLogin={handleLogin} />;
+
+  // Show loading while verifying password (no data shown until verified)
+  if (!verified) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-background p-4">
+        <p className="text-muted-foreground">🔐 Verifying credentials…</p>
+      </main>
+    );
+  }
 
   const activeGames = games.filter(g => g.status === 'lobby' || g.status === 'playing');
   const finishedGames = games.filter(g => g.status === 'finished');
@@ -212,7 +248,7 @@ export default function Admin() {
             <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
               {loading ? '⏳' : '🔄'} Refresh
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => { setPassword(null); sessionStorage.removeItem('admin_pw'); }}>
+            <Button variant="ghost" size="sm" onClick={() => { setPassword(null); setVerified(false); sessionStorage.removeItem('admin_pw'); }}>
               Logout
             </Button>
           </div>
@@ -348,7 +384,7 @@ export default function Admin() {
                           )}
                         </td>
                         <td className="p-3">
-                          <div className="flex gap-1">
+                          <div className="flex gap-1 flex-wrap">
                             {!u.is_google && (
                               <Button
                                 variant="ghost"
@@ -359,6 +395,14 @@ export default function Admin() {
                                 🔑 Reset PW
                               </Button>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs text-amber-400"
+                              onClick={() => handleResetPlayer(u.id, u.username)}
+                            >
+                              🔄 Reset Stats
+                            </Button>
                             {u.is_banned ? (
                               <Button
                                 variant="ghost"
@@ -378,6 +422,14 @@ export default function Admin() {
                                 🚫 Ban
                               </Button>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs text-destructive"
+                              onClick={() => handleDeletePlayer(u.id, u.username)}
+                            >
+                              🗑️ Delete
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -450,67 +502,63 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish }:
 
   return (
     <div className="bg-card rounded-xl border overflow-hidden">
-      <button onClick={onToggle} className="w-full flex items-center justify-between p-3 text-left hover:bg-muted/50 transition-colors">
-        <div className="flex items-center gap-3">
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColors[game.status] ?? ''}`}>
-            {game.status}
+      <button onClick={onToggle} className="w-full p-4 flex items-center justify-between text-left hover:bg-muted/30 transition-colors">
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className={`text-xs font-medium px-2 py-1 rounded ${statusColors[game.status] ?? ''}`}>
+            {game.status.toUpperCase()}
           </span>
-          <span className="font-mono font-bold text-foreground tracking-wider">{game.room_code}</span>
-          <span className="text-sm text-muted-foreground">👑 {game.host_name}</span>
-          <span className="text-sm text-muted-foreground">👥 {game.player_sessions.length || game.player_count}</span>
-          {game.map_size && <span className="text-xs text-muted-foreground">🗺️ {game.map_size}</span>}
-          {game.winner_name && <span className="text-sm text-accent">🏆 {game.winner_name}</span>}
+          <span className="font-medium text-foreground">{game.room_code}</span>
+          <span className="text-sm text-muted-foreground">by {game.host_name}</span>
+          <span className="text-sm text-muted-foreground">👥 {game.player_count}</span>
+          {game.map_size && <span className="text-xs text-muted-foreground uppercase bg-muted px-1.5 py-0.5 rounded">{game.map_size}</span>}
+          {game.winner_name && <span className="text-sm text-yellow-500">🏆 {game.winner_name}</span>}
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">{new Date(game.created_at).toLocaleString()}</span>
-          <span className="text-muted-foreground">{expanded ? '▲' : '▼'}</span>
-        </div>
+        <span className="text-muted-foreground text-xs">{expanded ? '▲' : '▼'}</span>
       </button>
 
       {expanded && (
-        <div className="border-t p-3 space-y-2">
-          <div className="flex gap-2 mb-3">
-            {onSpectate && (game.status === 'playing' || game.status === 'lobby') && (
-              <Button size="sm" variant="outline" onClick={onSpectate}>👁️ Spectate</Button>
+        <div className="px-4 pb-4 space-y-3 border-t border-border/50">
+          <div className="flex gap-2 flex-wrap pt-3">
+            {onSpectate && game.status !== 'finished' && (
+              <Button size="sm" variant="outline" onClick={onSpectate}>
+                👁️ Spectate
+              </Button>
             )}
             {onFinish && game.status !== 'finished' && (
-              <Button size="sm" variant="destructive" onClick={onFinish}>✅ Mark Finished</Button>
+              <Button size="sm" variant="destructive" onClick={onFinish}>
+                🛑 Force Finish
+              </Button>
             )}
           </div>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted-foreground text-xs">
-                <th className="pb-1">Player</th>
-                <th className="pb-1">IP</th>
-                <th className="pb-1">Location</th>
-                <th className="pb-1">Type</th>
-                <th className="pb-1">Joined</th>
-                <th className="pb-1"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {game.player_sessions.map(p => (
-                <tr key={p.id} className="border-t border-border/50">
-                  <td className="py-1.5 font-medium text-foreground">{p.player_name}</td>
-                  <td className="py-1.5 font-mono text-xs text-muted-foreground">{p.ip_address}</td>
-                  <td className="py-1.5 text-xs text-muted-foreground">
-                    {p.city && p.city !== 'Unknown' ? `${p.city}, ${p.region}, ${p.country}` : p.country || 'Unknown'}
-                  </td>
-                  <td className="py-1.5">
-                    <span className={`text-xs px-1.5 py-0.5 rounded ${p.is_returning ? 'bg-primary/20 text-primary' : 'bg-accent/20 text-accent-foreground'}`}>
-                      {p.is_returning ? '🔄 Returning' : '🆕 New'}
-                    </span>
-                  </td>
-                  <td className="py-1.5 text-xs text-muted-foreground">{new Date(p.joined_at).toLocaleTimeString()}</td>
-                  <td className="py-1.5">
-                    <Button variant="ghost" size="sm" className="text-destructive h-6 text-xs" onClick={() => onBlockIp(p.ip_address)}>
-                      Ban
-                    </Button>
-                  </td>
-                </tr>
+
+          {game.player_sessions?.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">Players:</p>
+              {game.player_sessions.map(ps => (
+                <div key={ps.id} className="flex items-center justify-between bg-muted/30 rounded px-3 py-1.5 text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-foreground">{ps.player_name}</span>
+                    {ps.is_returning && <span className="text-[10px] bg-accent/20 text-accent-foreground rounded px-1">Returning</span>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {ps.city && (
+                      <span className="text-xs text-muted-foreground">
+                        📍 {ps.city}{ps.region ? `, ${ps.region}` : ''}{ps.country ? ` (${ps.country})` : ''}
+                      </span>
+                    )}
+                    {ps.ip_address && (
+                      <button
+                        onClick={() => onBlockIp(ps.ip_address)}
+                        className="text-xs text-destructive hover:underline font-mono"
+                      >
+                        {ps.ip_address}
+                      </button>
+                    )}
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -114,6 +114,7 @@ const Profile = () => {
   const [username, setUsername] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [initialized, setInitialized] = useState(false);
   const [tab, setTab] = useState<'stats' | 'history'>('stats');
@@ -190,6 +191,30 @@ const Profile = () => {
     setUploading(false);
     toast.success('Avatar updated!');
     await refreshProfile();
+  };
+
+  const handleResetStats = async () => {
+    if (!confirm('Are you sure you want to reset all your stats, elo, and game history? This cannot be undone.')) return;
+    if (!confirm('This is your last chance. Reset everything?')) return;
+    setResetting(true);
+    try {
+      // Delete game history
+      await supabase.from('game_history').delete().eq('user_id', user.id);
+      // Reset profile stats
+      await supabase.from('profiles').update({
+        elo: 1000,
+        games_played: 0,
+        games_won: 0,
+        losses: 0,
+        updated_at: new Date().toISOString(),
+      }).eq('id', user.id);
+      toast.success('Stats reset successfully!');
+      await refreshProfile();
+    } catch {
+      toast.error('Failed to reset stats');
+    } finally {
+      setResetting(false);
+    }
   };
 
   const handleSignOut = async () => {
@@ -334,6 +359,9 @@ const Profile = () => {
               </div>
               <Button variant="ghost" onClick={handleSignOut} className="w-full text-destructive">
                 Sign Out
+              </Button>
+              <Button variant="ghost" onClick={handleResetStats} disabled={resetting} className="w-full text-destructive/70">
+                {resetting ? '⏳ Resetting…' : '🔄 Reset All Stats'}
               </Button>
               <Button variant="ghost" onClick={() => navigate('/')} className="w-full">
                 ← Back to Home

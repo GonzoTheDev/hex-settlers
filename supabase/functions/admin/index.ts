@@ -39,15 +39,12 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'list_users') {
-      // Get all auth users via admin API
       const { data: authData, error: authError } = await supabase.auth.admin.listUsers({ perPage: 1000 })
       if (authError) return json({ error: authError.message }, 500)
 
-      // Get all profiles
       const { data: profiles } = await supabase.from('profiles').select('*')
       const profileMap = new Map((profiles ?? []).map(p => [p.id, p]))
 
-      // Get banned user IDs
       const { data: bannedRows } = await supabase.from('banned_users').select('user_id')
       const bannedSet = new Set((bannedRows ?? []).map(b => b.user_id))
 
@@ -55,7 +52,6 @@ Deno.serve(async (req) => {
         const profile = profileMap.get(u.id)
         const isGoogle = u.app_metadata?.providers?.includes('google') || u.app_metadata?.provider === 'google'
         const lastSignIn = u.last_sign_in_at
-        // Try to get IP from last sign-in identities or confirmed_at metadata
         return {
           id: u.id,
           email: u.email ?? '',
@@ -77,7 +73,6 @@ Deno.serve(async (req) => {
     if (action === 'send_password_reset' && req.method === 'POST') {
       const { email } = await req.json()
       if (!email) return json({ error: 'Email required' }, 400)
-      // Use the admin client to generate the recovery link
       const { error } = await supabase.auth.admin.generateLink({
         type: 'recovery',
         email,
@@ -89,13 +84,11 @@ Deno.serve(async (req) => {
     if (action === 'ban_user' && req.method === 'POST') {
       const { user_id, reason } = await req.json()
       if (!user_id) return json({ error: 'user_id required' }, 400)
-      // Insert into banned_users table
       const { error } = await supabase.from('banned_users').upsert(
         { user_id, reason: reason || null },
         { onConflict: 'user_id' }
       )
       if (error) return json({ error: error.message }, 500)
-      // Also ban in auth (disable the user)
       await supabase.auth.admin.updateUserById(user_id, { ban_duration: '876000h' })
       return json({ success: true })
     }
@@ -104,7 +97,6 @@ Deno.serve(async (req) => {
       const { user_id } = await req.json()
       if (!user_id) return json({ error: 'user_id required' }, 400)
       await supabase.from('banned_users').delete().eq('user_id', user_id)
-      // Remove ban in auth
       await supabase.auth.admin.updateUserById(user_id, { ban_duration: 'none' })
       return json({ success: true })
     }
@@ -136,6 +128,50 @@ Deno.serve(async (req) => {
       const roomCode = url.searchParams.get('room_code')
       if (!roomCode) return json({ error: 'room_code required' }, 400)
       return json({ room_code: roomCode })
+    }
+
+    // Reset a player's stats (elo, games_played, games_won, losses) and delete their game history
+    if (action === 'reset_player' && req.method === 'POST') {
+      const { user_id } = await req.json()
+      if (!user_id) return json({ error: 'user_id required' }, 400)
+
+      const [profileResult, historyResult] = await Promise.all([
+        supabase.from('profiles').update({
+          elo: 1000,
+          games_played: 0,
+          games_won: 0,
+          losses: 0,
+          updated_at: new Date().toISOString(),
+        }).eq('id', user_id),
+        supabase.from('game_history').delete().eq('user_id', user_id),
+      ])
+
+      if (profileResult.error) return json({ error: profileResult.error.message }, 500)
+      if (historyResult.error) return json({ error: historyResult.error.message }, 500)
+      return json({ success: true })
+    }
+
+    // Delete a player entirely (profile, game history, friendships, friend requests, auth user)
+    if (action === 'delete_player' && req.method === 'POST') {
+      const { user_id } = await req.json()
+      if (!user_id) return json({ error: 'user_id required' }, 400)
+
+      // Delete related data first
+      await Promise.all([
+        supabase.from('game_history').delete().eq('user_id', user_id),
+        supabase.from('friend_requests').delete().or(`from_user_id.eq.${user_id},to_user_id.eq.${user_id}`),
+        supabase.from('friendships').delete().or(`user1_id.eq.${user_id},user2_id.eq.${user_id}`),
+        supabase.from('banned_users').delete().eq('user_id', user_id),
+      ])
+
+      // Delete profile
+      await supabase.from('profiles').delete().eq('id', user_id)
+
+      // Delete auth user
+      const { error } = await supabase.auth.admin.deleteUser(user_id)
+      if (error) return json({ error: error.message }, 500)
+
+      return json({ success: true })
     }
 
     return json({ error: 'Unknown action' }, 400)
