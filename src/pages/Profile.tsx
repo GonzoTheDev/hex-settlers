@@ -360,6 +360,9 @@ const Profile = () => {
               <Button variant="ghost" onClick={handleSignOut} className="w-full text-destructive">
                 Sign Out
               </Button>
+              <Button variant="ghost" onClick={handleResetStats} disabled={resetting} className="w-full text-destructive/70">
+                {resetting ? '⏳ Resetting…' : '🔄 Reset All Stats'}
+              </Button>
               <Button variant="ghost" onClick={() => navigate('/')} className="w-full">
                 ← Back to Home
               </Button>
