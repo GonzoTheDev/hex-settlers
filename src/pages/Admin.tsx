@@ -50,6 +50,52 @@ interface AdminUser {
   last_sign_in: string | null;
   created_at: string;
   is_banned: boolean;
+  last_ip: string | null;
+  last_city: string | null;
+  last_region: string | null;
+  last_country: string | null;
+}
+
+interface ActivePlayer {
+  player_name: string;
+  ip_address: string;
+  city: string;
+  region: string;
+  country: string;
+  room_code: string;
+  game_status: string;
+  joined_at: string;
+  client_id: string | null;
+  is_returning: boolean;
+}
+
+const COUNTRY_FLAGS: Record<string, string> = {};
+function getCountryFlag(country: string): string {
+  if (!country || country === 'Unknown') return '🌍';
+  // Common country name -> flag emoji mapping
+  const map: Record<string, string> = {
+    'United States': '🇺🇸', 'United Kingdom': '🇬🇧', 'Canada': '🇨🇦', 'Australia': '🇦🇺',
+    'Germany': '🇩🇪', 'France': '🇫🇷', 'Japan': '🇯🇵', 'South Korea': '🇰🇷',
+    'Brazil': '🇧🇷', 'India': '🇮🇳', 'China': '🇨🇳', 'Mexico': '🇲🇽',
+    'Spain': '🇪🇸', 'Italy': '🇮🇹', 'Netherlands': '🇳🇱', 'Sweden': '🇸🇪',
+    'Norway': '🇳🇴', 'Denmark': '🇩🇰', 'Finland': '🇫🇮', 'Poland': '🇵🇱',
+    'Russia': '🇷🇺', 'Turkey': '🇹🇷', 'Argentina': '🇦🇷', 'Colombia': '🇨🇴',
+    'Chile': '🇨🇱', 'New Zealand': '🇳🇿', 'Ireland': '🇮🇪', 'Portugal': '🇵🇹',
+    'Belgium': '🇧🇪', 'Switzerland': '🇨🇭', 'Austria': '🇦🇹', 'Czech Republic': '🇨🇿',
+    'Romania': '🇷🇴', 'Hungary': '🇭🇺', 'Greece': '🇬🇷', 'Israel': '🇮🇱',
+    'South Africa': '🇿🇦', 'Egypt': '🇪🇬', 'Singapore': '🇸🇬', 'Malaysia': '🇲🇾',
+    'Thailand': '🇹🇭', 'Philippines': '🇵🇭', 'Indonesia': '🇮🇩', 'Vietnam': '🇻🇳',
+    'Pakistan': '🇵🇰', 'Bangladesh': '🇧🇩', 'Ukraine': '🇺🇦', 'Croatia': '🇭🇷',
+    'Serbia': '🇷🇸', 'Slovakia': '🇸🇰', 'Bulgaria': '🇧🇬', 'Lithuania': '🇱🇹',
+    'Latvia': '🇱🇻', 'Estonia': '🇪🇪', 'Iceland': '🇮🇸', 'Luxembourg': '🇱🇺',
+    'Peru': '🇵🇪', 'Venezuela': '🇻🇪', 'Ecuador': '🇪🇨', 'Uruguay': '🇺🇾',
+    'Costa Rica': '🇨🇷', 'Panama': '🇵🇦', 'Jamaica': '🇯🇲',
+    'Taiwan': '🇹🇼', 'Hong Kong': '🇭🇰', 'United Arab Emirates': '🇦🇪',
+    'Saudi Arabia': '🇸🇦', 'Qatar': '🇶🇦', 'Kuwait': '🇰🇼', 'Bahrain': '🇧🇭',
+    'Nigeria': '🇳🇬', 'Kenya': '🇰🇪', 'Ghana': '🇬🇭', 'Morocco': '🇲🇦',
+    'Tunisia': '🇹🇳', 'Algeria': '🇩🇿',
+  };
+  return map[country] ?? '🌍';
 }
 
 function AdminLogin({ onLogin }: { onLogin: (pw: string) => void }) {
@@ -72,12 +118,13 @@ export default function Admin() {
   const [games, setGames] = useState<GameSession[]>([]);
   const [blocked, setBlocked] = useState<BlockedIP[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [activePlayers, setActivePlayers] = useState<ActivePlayer[]>([]);
   const [loading, setLoading] = useState(false);
   const [blockIp, setBlockIp] = useState('');
   const [blockReason, setBlockReason] = useState('');
   const [expandedGame, setExpandedGame] = useState<string | null>(null);
   const [userSearch, setUserSearch] = useState('');
-  const [activeTab, setActiveTab] = useState<'games' | 'users' | 'ips'>('games');
+  const [activeTab, setActiveTab] = useState<'games' | 'users' | 'active' | 'ips'>('games');
   const navigate = useNavigate();
 
   const apiCall = useCallback(async (action: string, method = 'GET', body?: unknown) => {
@@ -108,13 +155,15 @@ export default function Admin() {
     if (!password) return;
     setLoading(true);
     try {
-      const [dashboard, userResult] = await Promise.all([
+      const [dashboard, userResult, activeResult] = await Promise.all([
         apiCall('dashboard'),
         apiCall('list_users'),
+        apiCall('active_players'),
       ]);
       setGames(dashboard.games ?? []);
       setBlocked(dashboard.blocked ?? []);
       setUsers(userResult.users ?? []);
+      setActivePlayers(activeResult.players ?? []);
       setVerified(true);
     } catch {
       // handled in apiCall
@@ -165,10 +214,10 @@ export default function Admin() {
     }
   };
 
-  const handleBanUser = async (userId: string, username: string) => {
+  const handleBanUser = async (userId: string, username: string, ipAddress?: string | null) => {
     try {
-      await apiCall('ban_user', 'POST', { user_id: userId, reason: `Banned by admin` });
-      toast.success(`${username} has been banned`);
+      await apiCall('ban_user', 'POST', { user_id: userId, reason: `Banned by admin`, ip_address: ipAddress || undefined });
+      toast.success(`${username} has been banned${ipAddress ? ` (IP ${ipAddress} also blocked)` : ''}`);
       fetchData();
     } catch {
       toast.error('Failed to ban user');
@@ -218,10 +267,8 @@ export default function Admin() {
     }
   };
 
-  // Show login if no password
   if (!password) return <AdminLogin onLogin={handleLogin} />;
 
-  // Show loading while verifying password (no data shown until verified)
   if (!verified) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-background p-4">
@@ -236,7 +283,7 @@ export default function Admin() {
   const filteredUsers = users.filter(u => {
     if (!userSearch) return true;
     const q = userSearch.toLowerCase();
-    return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+    return u.username.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.last_ip ?? '').includes(q);
   });
 
   return (
@@ -255,17 +302,18 @@ export default function Admin() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           <StatCard label="Active Games" value={activeGames.length} emoji="🎮" />
           <StatCard label="Total Games" value={games.length} emoji="📊" />
-          <StatCard label="Active Players" value={activeGames.reduce((s, g) => s + g.player_count, 0)} emoji="👥" />
+          <StatCard label="Connected Players" value={activePlayers.length} emoji="🟢" />
+          <StatCard label="Active In Games" value={activeGames.reduce((s, g) => s + g.player_count, 0)} emoji="👥" />
           <StatCard label="Registered Users" value={users.length} emoji="👤" />
           <StatCard label="Blocked IPs" value={blocked.length} emoji="🚫" />
         </div>
 
         {/* Tabs */}
         <div className="flex gap-1 bg-muted rounded-lg p-1">
-          {(['games', 'users', 'ips'] as const).map(tab => (
+          {(['games', 'users', 'active', 'ips'] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -275,7 +323,7 @@ export default function Admin() {
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              {tab === 'games' ? '🎮 Games' : tab === 'users' ? '👤 Users' : '🚫 IP Bans'}
+              {tab === 'games' ? '🎮 Games' : tab === 'users' ? '👤 Users' : tab === 'active' ? '🟢 Active' : '🚫 IP Bans'}
             </button>
           ))}
         </div>
@@ -315,7 +363,7 @@ export default function Admin() {
               <Input
                 value={userSearch}
                 onChange={e => setUserSearch(e.target.value)}
-                placeholder="Search by username or email…"
+                placeholder="Search by username, email, or IP…"
                 className="max-w-xs"
               />
             </div>
@@ -329,8 +377,9 @@ export default function Admin() {
                       <th className="p-3">Provider</th>
                       <th className="p-3">Elo</th>
                       <th className="p-3">Games</th>
+                      <th className="p-3">Last IP</th>
+                      <th className="p-3">Last Location</th>
                       <th className="p-3">Last Sign In</th>
-                      <th className="p-3">Joined</th>
                       <th className="p-3">Status</th>
                       <th className="p-3">Actions</th>
                     </tr>
@@ -364,13 +413,29 @@ export default function Admin() {
                         <td className="p-3 text-muted-foreground">
                           {u.games_played}P / {u.games_won}W
                         </td>
+                        <td className="p-3">
+                          {u.last_ip ? (
+                            <button
+                              onClick={() => { setBlockIp(u.last_ip!); setActiveTab('ips'); }}
+                              className="text-xs font-mono text-muted-foreground hover:text-destructive hover:underline"
+                            >
+                              {u.last_ip}
+                            </button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground/50">—</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-xs text-muted-foreground">
+                          {u.last_country ? (
+                            <span>
+                              {getCountryFlag(u.last_country)} {u.last_city}{u.last_region ? `, ${u.last_region}` : ''}
+                            </span>
+                          ) : '—'}
+                        </td>
                         <td className="p-3 text-xs text-muted-foreground">
                           {u.last_sign_in
                             ? new Date(u.last_sign_in).toLocaleString()
                             : 'Never'}
-                        </td>
-                        <td className="p-3 text-xs text-muted-foreground">
-                          {new Date(u.created_at).toLocaleDateString()}
                         </td>
                         <td className="p-3">
                           {u.is_banned ? (
@@ -417,9 +482,9 @@ export default function Admin() {
                                 variant="ghost"
                                 size="sm"
                                 className="h-7 text-xs text-destructive"
-                                onClick={() => handleBanUser(u.id, u.username)}
+                                onClick={() => handleBanUser(u.id, u.username, u.last_ip)}
                               >
-                                🚫 Ban
+                                🚫 Ban + IP
                               </Button>
                             )}
                             <Button
@@ -436,7 +501,7 @@ export default function Admin() {
                     ))}
                     {filteredUsers.length === 0 && (
                       <tr>
-                        <td colSpan={9} className="p-6 text-center text-muted-foreground">
+                        <td colSpan={10} className="p-6 text-center text-muted-foreground">
                           {userSearch ? 'No users match your search.' : 'No registered users yet.'}
                         </td>
                       </tr>
@@ -445,6 +510,89 @@ export default function Admin() {
                 </table>
               </div>
             </div>
+          </section>
+        )}
+
+        {/* Active Players Tab */}
+        {activeTab === 'active' && (
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold text-foreground">🟢 Active Players & Guests ({activePlayers.length})</h2>
+            {activePlayers.length === 0 ? (
+              <p className="text-muted-foreground text-sm">No players currently connected.</p>
+            ) : (
+              <div className="bg-card rounded-xl border overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-muted-foreground text-xs border-b">
+                        <th className="p-3">Player</th>
+                        <th className="p-3">Room</th>
+                        <th className="p-3">Status</th>
+                        <th className="p-3">IP Address</th>
+                        <th className="p-3">Location</th>
+                        <th className="p-3">Country</th>
+                        <th className="p-3">Type</th>
+                        <th className="p-3">Joined</th>
+                        <th className="p-3">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activePlayers.map((p, i) => (
+                        <tr key={`${p.room_code}-${p.player_name}-${i}`} className="border-t border-border/50 hover:bg-muted/30 transition-colors">
+                          <td className="p-3 font-medium text-foreground">{p.player_name}</td>
+                          <td className="p-3">
+                            <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-foreground">{p.room_code}</span>
+                          </td>
+                          <td className="p-3">
+                            <span className={`text-xs px-1.5 py-0.5 rounded ${
+                              p.game_status === 'playing'
+                                ? 'bg-primary/20 text-primary'
+                                : 'bg-accent/20 text-accent-foreground'
+                            }`}>
+                              {p.game_status.toUpperCase()}
+                            </span>
+                          </td>
+                          <td className="p-3">
+                            <button
+                              onClick={() => { setBlockIp(p.ip_address); setActiveTab('ips'); }}
+                              className="text-xs font-mono text-muted-foreground hover:text-destructive hover:underline"
+                            >
+                              {p.ip_address}
+                            </button>
+                          </td>
+                          <td className="p-3 text-xs text-muted-foreground">
+                            {p.city && p.city !== 'Unknown' ? `${p.city}${p.region ? `, ${p.region}` : ''}` : '—'}
+                          </td>
+                          <td className="p-3 text-sm">
+                            {getCountryFlag(p.country)} <span className="text-xs text-muted-foreground">{p.country || '—'}</span>
+                          </td>
+                          <td className="p-3">
+                            {p.is_returning ? (
+                              <span className="text-xs px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400">Returning</span>
+                            ) : (
+                              <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">New</span>
+                            )}
+                          </td>
+                          <td className="p-3 text-xs text-muted-foreground">
+                            {p.joined_at ? new Date(p.joined_at).toLocaleTimeString() : '—'}
+                          </td>
+                          <td className="p-3">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs text-destructive"
+                              onClick={() => { setBlockIp(p.ip_address); setBlockReason(`Blocked active player: ${p.player_name}`); setActiveTab('ips'); }}
+                            >
+                              🚫 Block IP
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </section>
         )}
 
@@ -541,9 +689,9 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish }:
                     {ps.is_returning && <span className="text-[10px] bg-accent/20 text-accent-foreground rounded px-1">Returning</span>}
                   </div>
                   <div className="flex items-center gap-2">
-                    {ps.city && (
+                    {ps.country && (
                       <span className="text-xs text-muted-foreground">
-                        📍 {ps.city}{ps.region ? `, ${ps.region}` : ''}{ps.country ? ` (${ps.country})` : ''}
+                        {getCountryFlag(ps.country)} {ps.city}{ps.region ? `, ${ps.region}` : ''}{ps.country ? ` (${ps.country})` : ''}
                       </span>
                     )}
                     {ps.ip_address && (
