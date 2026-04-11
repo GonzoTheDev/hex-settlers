@@ -146,6 +146,7 @@ interface GameStore {
   isRanked: boolean;
   playerAuthIds: Record<number, string>;
   hideNumbers: boolean;
+  sixSevenMode: boolean;
   eloChanges: Record<string, number> | null; // authId -> elo delta
   aiPlayers: Record<number, AiDifficulty>; // playerIndex -> difficulty
   addAiPlayer: (difficulty: AiDifficulty) => void;
@@ -185,6 +186,7 @@ interface GameStore {
   voteMap: (vote: 'keep' | 'reroll') => void;
   
   setHideNumbers: (hide: boolean) => void;
+  setSixSevenMode: (enabled: boolean) => void;
   addPing: (x: number, y: number) => void;
   startCancelVote: () => void;
   voteCancelGame: (approve: boolean) => void;
