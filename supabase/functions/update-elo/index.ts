@@ -1,5 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+function placementPoints(placement: number): number {
+  if (placement === 1) return 10;
+  if (placement === 2) return 6;
+  if (placement === 3) return 3;
+  return 1;
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -108,6 +115,7 @@ Deno.serve(async (req) => {
         elo_change: eloChange,
         is_winner: isWinner,
         map_size: mapSize || null,
+        points: placementPoints(p.placement),
       });
 
       console.log('[update-elo] Solo update:', p.userId, profile.elo, '->', newElo);
@@ -147,6 +155,7 @@ Deno.serve(async (req) => {
         elo_change: change,
         is_winner: isWinner,
         map_size: mapSize || null,
+        points: placementPoints(p.placement),
       });
     }
 
