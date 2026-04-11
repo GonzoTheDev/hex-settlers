@@ -285,7 +285,7 @@ interface GameStore {
       }
     }
 
-    // AI does NOT vote during map_vote / number_vote — they auto-vote via engine
+    // AI does NOT vote during map_vote — they auto-vote via engine
     // So skip scheduling for vote phases entirely
 
     if (state.phase === 'map_vote') return;
