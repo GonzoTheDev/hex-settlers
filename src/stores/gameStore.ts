@@ -20,8 +20,8 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
 
   // Tiebreaker helper: total resources in hand, then total buildings on board
   const tieScore = (p: PlayerState): number => {
-    const totalRes = Object.values(p.resources).reduce((s, v) => s + v, 0);
-    const buildings = (5 - p.settlementsLeft) * 1 + (4 - p.citiesLeft) * 2 + (15 - p.roadsLeft);
+    const totalRes = (Object.values(p.resources) as number[]).reduce((s, v) => s + v, 0);
+    const buildings = ((5 - p.settlementsLeft) * 1) + ((4 - p.citiesLeft) * 2) + (15 - p.roadsLeft);
     return totalRes * 1000 + buildings; // resources first, buildings as secondary
   };
 
