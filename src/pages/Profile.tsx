@@ -114,6 +114,7 @@ const Profile = () => {
   const [username, setUsername] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [initialized, setInitialized] = useState(false);
   const [tab, setTab] = useState<'stats' | 'history'>('stats');
