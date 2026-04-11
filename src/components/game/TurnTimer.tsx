@@ -32,7 +32,7 @@ export function TurnTimer() {
 
     // Pause timer during robber_discard or any non-actionable phase
     const pausedPhases = ['robber_discard', 'robber_move', 'robber_desert_reward', 'steal_target',
-      'setup_settlement', 'setup_road', 'map_vote', 'number_vote', 'finished'];
+      'setup_settlement', 'setup_road', 'map_vote', 'finished'];
     const isPhasePaused = pausedPhases.includes(state.phase);
 
     if (state.turnTimerPausedAt || isPhasePaused) {

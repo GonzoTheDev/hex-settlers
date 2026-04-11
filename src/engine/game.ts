@@ -52,8 +52,6 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     turnOrder: playerNames.map((_, i) => i),
     vpTarget,
     hideNumbers,
-    numberVotes: {},
-    numberVoteComplete: false,
     stats: playerNames.map(() => emptyPlayerStats()),
     cancelVote: null,
   };
@@ -124,48 +122,6 @@ export function voteMap(state: GameState, playerId: number, vote: 'keep' | 'rero
   return s;
 }
 
-export function voteNumbers(state: GameState, playerId: number, vote: 'keep' | 'reroll', aiPlayerIds: Set<number> = new Set()): GameState {
-  if (state.phase !== 'number_vote') return state;
-  if (state.numberVotes[playerId] !== undefined) return state; // already voted
-  const s = deepClone(state);
-  s.numberVotes[playerId] = vote;
-  s.log = [...s.log, `${s.players[playerId].name} voted to ${vote === 'keep' ? 'keep' : 're-roll'} the numbers`];
-
-  // Auto-vote AI players to 'keep'
-  for (const p of s.players) {
-    if (aiPlayerIds.has(p.id) && s.numberVotes[p.id] === undefined) {
-      s.numberVotes[p.id] = 'keep';
-    }
-  }
-
-  const totalVotes = Object.keys(s.numberVotes).length;
-  if (totalVotes === s.players.length) {
-    const rerollCount = Object.values(s.numberVotes).filter(v => v === 'reroll').length;
-    const keepCount = totalVotes - rerollCount;
-
-    if (rerollCount > keepCount) {
-      s.log = [...s.log, '🗳️ Majority voted to re-roll numbers! Generating new numbers...'];
-      const nonDesertHexes = s.hexes.filter(h => h.terrain !== 'desert');
-      const newHexes = generateHexes(s.mapSize);
-      const newNonDesert = newHexes.filter(h => h.terrain !== 'desert');
-      const newNumbers = shuffleArray(newNonDesert.map(h => h.number).filter((n): n is number => n !== null));
-      let ni = 0;
-      for (const hex of nonDesertHexes) {
-        hex.number = newNumbers[ni++] ?? hex.number;
-      }
-      s.numberVotes = {};
-    } else {
-      s.log = [...s.log, '🗳️ Majority voted to keep the numbers!'];
-      s.numberVoteComplete = true;
-      s.phase = 'roll';
-      s.currentPlayer = s.turnOrder[0];
-      s.turnNumber = 1;
-      if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
-      s.log = [...s.log, "Let's play!"];
-    }
-  }
-  return s;
-}
 
 export function getSetupPlayer(state: GameState): number {
   const n = state.players.length;
@@ -199,8 +155,34 @@ export function placeSetupSettlement(state: GameState, vk: string): GameState {
     s.players[player].ports = [...s.players[player].ports, port.type];
   }
 
+  // Ensure adjacent hexes have good numbers (5-9)
+  const GOOD_NUMBERS = [5, 6, 8, 9];
+  const adjHexKeys = s.vertices[vk].adjacentHexKeys;
+  for (const hk of adjHexKeys) {
+    const hex = s.hexes.find(h => `${h.q},${h.r}` === hk);
+    if (!hex || hex.terrain === 'desert' || hex.number === null) continue;
+    if (hex.number >= 5 && hex.number <= 9) continue; // already good
+    // Find a non-adjacent hex with a good number to swap with
+    const swapHex = s.hexes.find(h => {
+      if (h.terrain === 'desert' || h.number === null) return false;
+      if (!(h.number >= 5 && h.number <= 9)) return false;
+      const hk2 = `${h.q},${h.r}`;
+      if (adjHexKeys.includes(hk2)) return false; // don't swap with another adjacent hex
+      // Make sure this hex doesn't have any buildings on it yet
+      const hasBuilding = Object.values(s.vertices).some(v => 
+        v.building && v.adjacentHexKeys.includes(hk2)
+      );
+      return !hasBuilding;
+    });
+    if (swapHex) {
+      const temp = hex.number;
+      hex.number = swapHex.number;
+      swapHex.number = temp;
+    }
+  }
+
   if (s.setupRound === 2) {
-    for (const hk of s.vertices[vk].adjacentHexKeys) {
+    for (const hk of adjHexKeys) {
       const hex = s.hexes.find(h => `${h.q},${h.r}` === hk);
       if (hex) {
         const res = TERRAIN_RESOURCE[hex.terrain];
@@ -228,9 +210,11 @@ export function placeSetupRoad(state: GameState, ek: string): GameState {
     s.currentPlayer = s.turnOrder[n - 1];
     s.phase = 'setup_settlement';
   } else if (s.setupRound === 2 && s.setupIndex >= n) {
-    s.phase = 'number_vote';
-    s.numberVotes = {};
-    s.log = [...s.log, `Setup complete!${s.hideNumbers ? ' Numbers revealed —' : ''} Vote to keep or re-roll the numbers.`];
+    s.phase = 'roll';
+    s.currentPlayer = s.turnOrder[0];
+    s.turnNumber = 1;
+    if (s.turnTimerSeconds) s.turnStartedAt = Date.now();
+    s.log = [...s.log, `Setup complete! Let's play!`];
   } else {
     const idx = s.setupRound === 1 ? s.setupIndex : n - 1 - s.setupIndex;
     s.currentPlayer = s.turnOrder[idx];
