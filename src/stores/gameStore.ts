@@ -502,6 +502,7 @@ interface GameStore {
           store.session?.send('lobby_map_size', { mapSize: get().mapSize });
           store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
           store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
+          store.session?.send('lobby_six_seven', { sixSevenMode: get().sixSevenMode });
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
@@ -529,6 +530,8 @@ interface GameStore {
         set({ vpTarget: data.vpTarget });
       } else if (type === 'lobby_hide_numbers') {
         set({ hideNumbers: data.hideNumbers });
+      } else if (type === 'lobby_six_seven') {
+        set({ sixSevenMode: data.sixSevenMode });
       } else if (type === 'join_error') {
         if (data.clientId === store.clientId) {
           set({ lobbyError: data.error });
@@ -679,7 +682,7 @@ interface GameStore {
     startGame: (names, colors, timerSeconds, mapSize) => {
       resetPingNotes();
       const ms = mapSize ?? get().mapSize;
-      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget, get().hideNumbers);
+      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget, get().hideNumbers, get().sixSevenMode);
       const dm = deriveModeForLocal(state);
       set({ state, ...dm, networkMode: 'local', localPlayerId: 0 });
     },
@@ -745,7 +748,7 @@ interface GameStore {
     startNetworkGame: () => {
       const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize, gameSessionId, aiPlayers } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
-      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget, get().hideNumbers);
+      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget, get().hideNumbers, get().sixSevenMode);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
