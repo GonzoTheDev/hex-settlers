@@ -786,6 +786,11 @@ interface GameStore {
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
+      // Broadcast ranked status and player auth IDs to clients
+      const { isRanked, playerAuthIds } = get();
+      if (isRanked) {
+        session?.send('elo_update_info', { playerAuthIds, isRanked });
+      }
       if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize });
       scheduleAiTurn();
     },
