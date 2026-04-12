@@ -14,6 +14,7 @@ export function GameStatsDialog() {
   const state = useGameStore(s => s.state);
   const eloChanges = useGameStore(s => s.eloChanges);
   const playerAuthIds = useGameStore(s => s.playerAuthIds);
+  const isRanked = useGameStore(s => s.isRanked);
   const [open, setOpen] = useState(false);
 
   if (!state || state.phase !== 'finished') return null;
@@ -52,6 +53,13 @@ export function GameStatsDialog() {
     return eloChanges[authId] ?? null;
   };
 
+  const placementPoints = (placement: number): number => {
+    if (placement === 1) return 10;
+    if (placement === 2) return 6;
+    if (placement === 3) return 3;
+    return 1;
+  };
+
   // Tiebreaker: buildings placed first, then total resources collected
   const tieScore = (p: typeof players[0]): number => {
     const buildings = ((5 - p.settlementsLeft) * 1) + ((4 - p.citiesLeft) * 2) + (15 - p.roadsLeft);
@@ -88,12 +96,32 @@ export function GameStatsDialog() {
         </DialogHeader>
 
         <div className="space-y-3">
-          {sortedPlayers.map((p, rank) => {
+          {sortedPlayers.map((p, idx) => {
             const vp = Engine.getVictoryPoints(state, p.id);
             const isWinner = state.winner === p.id;
             const stats = hasStats ? state.stats[p.id] : null;
             const vpCards = p.devCards.filter(c => c === 'victory_point').length;
             const eloDelta = getEloChange(p.id);
+
+            // Compute shared placement: same rank if same VP + same tieScore + same resigned status
+            let placement = idx + 1;
+            if (idx > 0) {
+              const prev = sortedPlayers[idx - 1];
+              const prevVp = Engine.getVictoryPoints(state, prev.id);
+              if (vp === prevVp && p.resigned === prev.resigned && tieScore(p) === tieScore(prev)) {
+                // Find the placement assigned to previous player by walking back
+                let prevPlacement = idx; // idx is 0-based, prev is at idx-1 → placement idx
+                for (let j = idx - 1; j >= 0; j--) {
+                  const pp = sortedPlayers[j];
+                  const ppVp = Engine.getVictoryPoints(state, pp.id);
+                  if (ppVp === vp && pp.resigned === p.resigned && tieScore(pp) === tieScore(p)) {
+                    prevPlacement = j + 1;
+                  } else break;
+                }
+                placement = prevPlacement;
+              }
+            }
+            const points = isRanked && state.winner !== null ? placementPoints(placement) : null;
 
             // Count buildings
             let settlements = 0, cities = 0;
@@ -115,16 +143,19 @@ export function GameStatsDialog() {
               >
                 {/* Header */}
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-muted-foreground">#{rank + 1}</span>
+                  <span className="text-sm font-bold text-muted-foreground">#{placement}</span>
                   <div className="w-4 h-4 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
                   <span className="font-bold text-foreground">{p.name}</span>
                   {isWinner && <Trophy className="h-4 w-4 text-yellow-500" />}
                   {p.resigned && <span className="text-xs text-destructive">(resigned)</span>}
                   <span className="ml-auto font-bold text-foreground">{vp} VP</span>
+                  {points !== null && (
+                    <span className="text-xs font-bold text-amber-400">+{points} pts</span>
+                  )}
                   {eloDelta !== null && (
                     <span className={`flex items-center gap-0.5 text-xs font-bold ${eloDelta >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                       {eloDelta >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                      {eloDelta >= 0 ? '+' : ''}{eloDelta}
+                      {eloDelta >= 0 ? '+' : ''}{eloDelta} elo
                     </span>
                   )}
                 </div>
