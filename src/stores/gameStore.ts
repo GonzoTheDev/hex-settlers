@@ -601,6 +601,11 @@ interface GameStore {
         }, 1500);
       } else if (type === 'elo_changes') {
         set({ eloChanges: data as Record<string, number> });
+      } else if (type === 'elo_update_info') {
+        const info = data as { playerAuthIds: Record<number, string>; isRanked: boolean };
+        set({ playerAuthIds: info.playerAuthIds, isRanked: info.isRanked });
+      } else if (type === 'lobby_ranked') {
+        set({ isRanked: data.isRanked });
       }
     }
 

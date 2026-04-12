@@ -52,6 +52,13 @@ export function GameStatsDialog() {
     return eloChanges[authId] ?? null;
   };
 
+  const placementPoints = (placement: number): number => {
+    if (placement === 1) return 10;
+    if (placement === 2) return 6;
+    if (placement === 3) return 3;
+    return 1;
+  };
+
   // Tiebreaker: buildings placed first, then total resources collected
   const tieScore = (p: typeof players[0]): number => {
     const buildings = ((5 - p.settlementsLeft) * 1) + ((4 - p.citiesLeft) * 2) + (15 - p.roadsLeft);
