@@ -143,16 +143,19 @@ export function GameStatsDialog() {
               >
                 {/* Header */}
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-muted-foreground">#{rank + 1}</span>
+                  <span className="text-sm font-bold text-muted-foreground">#{placement}</span>
                   <div className="w-4 h-4 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
                   <span className="font-bold text-foreground">{p.name}</span>
                   {isWinner && <Trophy className="h-4 w-4 text-yellow-500" />}
                   {p.resigned && <span className="text-xs text-destructive">(resigned)</span>}
                   <span className="ml-auto font-bold text-foreground">{vp} VP</span>
+                  {points !== null && (
+                    <span className="text-xs font-bold text-amber-400">+{points} pts</span>
+                  )}
                   {eloDelta !== null && (
                     <span className={`flex items-center gap-0.5 text-xs font-bold ${eloDelta >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                       {eloDelta >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                      {eloDelta >= 0 ? '+' : ''}{eloDelta}
+                      {eloDelta >= 0 ? '+' : ''}{eloDelta} elo
                     </span>
                   )}
                 </div>
