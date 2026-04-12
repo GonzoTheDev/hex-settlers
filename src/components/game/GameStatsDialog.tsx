@@ -14,6 +14,7 @@ export function GameStatsDialog() {
   const state = useGameStore(s => s.state);
   const eloChanges = useGameStore(s => s.eloChanges);
   const playerAuthIds = useGameStore(s => s.playerAuthIds);
+  const isRanked = useGameStore(s => s.isRanked);
   const [open, setOpen] = useState(false);
 
   if (!state || state.phase !== 'finished') return null;
