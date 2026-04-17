@@ -66,6 +66,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     sixSevenMode,
     stats: playerNames.map(() => emptyPlayerStats()),
     cancelVote: null,
+    demolishPending: null,
   };
 }
 
