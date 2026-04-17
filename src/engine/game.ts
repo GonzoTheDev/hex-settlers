@@ -8,6 +8,7 @@ const DEV_CARD_DECK: DevCardType[] = [
   ...Array(2).fill('road_building' as DevCardType),
   ...Array(2).fill('year_of_plenty' as DevCardType),
   ...Array(2).fill('monopoly' as DevCardType),
+  ...Array(2).fill('demolish' as DevCardType),
 ];
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -577,7 +578,73 @@ export function playMonopoly(state: GameState, playerId: number, resource: Resou
   return s;
 }
 
-export function bankTrade(state: GameState, playerId: number, give: ResourceType, get: ResourceType): GameState {
+export function playDemolish(state: GameState, playerId: number): GameState {
+  if (state.phase === 'finished') return state;
+  const s = deepClone(state);
+  const idx = findPlayableCardIndex(s.players[playerId], 'demolish');
+  if (idx === -1) return state;
+  s.players[playerId].devCards.splice(idx, 1);
+  s.players[playerId].devCardPlayedThisTurn = true;
+  s.log = [...s.log, `${s.players[playerId].name} played Demolish`];
+  return s;
+}
+
+export function getDemolishableCities(state: GameState, playerId: number): string[] {
+  return Object.values(state.vertices)
+    .filter(v => v.building && v.building.type === 'city' && v.building.player !== playerId)
+    .map(v => v.key);
+}
+
+export function getDemolishableSettlements(state: GameState, playerId: number): string[] {
+  return Object.values(state.vertices)
+    .filter(v => v.building && v.building.type === 'settlement' && v.building.player !== playerId)
+    .map(v => v.key);
+}
+
+export function getDemolishableRoads(state: GameState, playerId: number): string[] {
+  return Object.values(state.edges)
+    .filter(e => e.road && e.road.player !== playerId)
+    .map(e => e.key);
+}
+
+export function demolishCity(state: GameState, playerId: number, vk: string): GameState {
+  const v = state.vertices[vk];
+  if (!v?.building || v.building.type !== 'city' || v.building.player === playerId) return state;
+  const s = deepClone(state);
+  const ownerId = v.building.player;
+  s.vertices[vk] = { ...s.vertices[vk], building: null };
+  s.players[ownerId].citiesLeft++;
+  s.log = [...s.log, `💥 ${s.players[playerId].name} demolished ${s.players[ownerId].name}'s city`];
+  updateLongestRoad(s);
+  checkWinner(s);
+  return s;
+}
+
+export function demolishSettlement(state: GameState, playerId: number, vk: string): GameState {
+  const v = state.vertices[vk];
+  if (!v?.building || v.building.type !== 'settlement' || v.building.player === playerId) return state;
+  const s = deepClone(state);
+  const ownerId = v.building.player;
+  s.vertices[vk] = { ...s.vertices[vk], building: null };
+  s.players[ownerId].settlementsLeft++;
+  s.log = [...s.log, `💥 ${s.players[playerId].name} demolished ${s.players[ownerId].name}'s settlement`];
+  updateLongestRoad(s);
+  checkWinner(s);
+  return s;
+}
+
+export function demolishRoad(state: GameState, playerId: number, ek: string): GameState {
+  const e = state.edges[ek];
+  if (!e?.road || e.road.player === playerId) return state;
+  const s = deepClone(state);
+  const ownerId = e.road.player;
+  s.edges[ek] = { ...s.edges[ek], road: null };
+  s.players[ownerId].roadsLeft++;
+  s.log = [...s.log, `💥 ${s.players[playerId].name} demolished ${s.players[ownerId].name}'s road`];
+  updateLongestRoad(s);
+  checkWinner(s);
+  return s;
+}
   if (state.phase === 'finished') return state;
   const player = state.players[playerId];
   let ratio = 4;
