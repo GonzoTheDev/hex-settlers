@@ -36,6 +36,7 @@ const MAP_SIZE_OPTIONS: { label: string; value: MapSize; desc: string }[] = [
   { label: '🌏 Huge', value: 'huge', desc: '61 hexes' },
   { label: '🪐 Enormous', value: 'enormous', desc: '91 hexes' },
   { label: '🌌 Epic', value: 'epic', desc: '127 hexes' },
+  { label: '🛸 Mega', value: 'mega', desc: '217 hexes • 8 settlements/cities, 20 roads' },
 ];
 
 function ColorPicker({ selected, taken, onChange }: { selected: string; taken: string[]; onChange: (c: string) => void }) {

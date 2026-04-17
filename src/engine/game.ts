@@ -38,11 +38,12 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
   const { vertices, edges } = buildTopology(hexes, size, mapSize);
   const desertHex = hexes.find(h => h.terrain === 'desert')!;
 
+  const isMega = mapSize === 'mega';
   const players: PlayerState[] = playerNames.map((name, i) => ({
     id: i, name, color: playerColors?.[i] ?? PLAYER_COLORS[i],
     resources: { wood: 1, wheat: 1, sheep: 1, brick: 1, ore: 1 }, devCards: [],
     knightsPlayed: 0, hasLongestRoad: false, hasLargestArmy: false, longestRoadLength: 0,
-    ports: [], settlementsLeft: 5, citiesLeft: 4, roadsLeft: 15,
+    ports: [], settlementsLeft: isMega ? 8 : 5, citiesLeft: isMega ? 8 : 4, roadsLeft: isMega ? 20 : 15,
     devCardsBoughtThisTurn: [], devCardPlayedThisTurn: false, resigned: false, resignedAt: null,
   }));
 
