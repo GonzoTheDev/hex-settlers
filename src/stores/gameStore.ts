@@ -135,7 +135,7 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
   return undefined;
 }
 
-type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
+type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building' | 'demolish_city' | 'demolish_settlement' | 'demolish_road';
 
 interface LobbyPlayer { name: string; color: string; clientId?: string; isAi?: boolean; aiDifficulty?: AiDifficulty }
 
@@ -240,6 +240,13 @@ interface GameStore {
   const deriveMode = (state: GameState, pid: number): { mode: Mode; validTargets: string[] } => {
     if (state.phase === 'finished') return { mode: 'none', validTargets: [] };
     if (state.phase === 'map_vote') return { mode: 'none', validTargets: [] };
+    // Active demolish — only the demolishing player has interactive targets
+    if (state.demolishPending && state.demolishPending.playerId === pid) {
+      const t = state.demolishPending.type;
+      if (t === 'city') return { mode: 'demolish_city', validTargets: Engine.getDemolishableCities(state, pid) };
+      if (t === 'settlement') return { mode: 'demolish_settlement', validTargets: Engine.getDemolishableSettlements(state, pid) };
+      return { mode: 'demolish_road', validTargets: Engine.getDemolishableRoads(state, pid) };
+    }
     if (state.currentPlayer !== pid && state.phase !== 'robber_discard') {
       return { mode: 'none', validTargets: [] };
     }
@@ -374,6 +381,10 @@ interface GameStore {
       case 'playRoadBuilding': ns = Engine.playRoadBuilding(state, pid); break;
       case 'playYearOfPlenty': ns = Engine.playYearOfPlenty(state, pid, intent.r1, intent.r2); break;
       case 'playMonopoly': ns = Engine.playMonopoly(state, pid, intent.resource); break;
+      case 'playDemolish': ns = Engine.playDemolish(state, pid, intent.target); break;
+      case 'demolishCity': ns = Engine.demolishCity(state, pid, intent.key); break;
+      case 'demolishSettlement': ns = Engine.demolishSettlement(state, pid, intent.key); break;
+      case 'demolishRoad': ns = Engine.demolishRoad(state, pid, intent.key); break;
       case 'bankTrade': ns = Engine.bankTrade(state, pid, intent.give, intent.recv); break;
       case 'endTurn': if (state.currentPlayer === pid && (state.phase === 'main' || state.phase === 'roll')) {
         let cur = state;
@@ -822,15 +833,45 @@ interface GameStore {
     },
 
     onVertexClick: (key) => {
-      const { state, mode, validTargets } = get();
+      const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
+      // Demolish acts immediately, no confirm step
+      if (mode === 'demolish_city' || mode === 'demolish_settlement') {
+        const action = mode === 'demolish_city' ? 'demolishCity' : 'demolishSettlement';
+        if (networkMode === 'client') {
+          session?.send('intent', { action, key, playerId: localPlayerId });
+          return;
+        }
+        const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+        const ns = mode === 'demolish_city'
+          ? Engine.demolishCity(state, pid, key)
+          : Engine.demolishSettlement(state, pid, key);
+        const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
+        set({ state: ns, ...dm, pendingPlacement: null });
+        broadcastCompressed();
+        handleFinishedGame(ns);
+        return;
+      }
       // Just set as pending — user must confirm
       set({ pendingPlacement: key });
     },
 
     onEdgeClick: (key) => {
-      const { state, mode, validTargets } = get();
+      const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
+      if (mode === 'demolish_road') {
+        if (networkMode === 'client') {
+          session?.send('intent', { action: 'demolishRoad', key, playerId: localPlayerId });
+          return;
+        }
+        const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+        const ns = Engine.demolishRoad(state, pid, key);
+        const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
+        set({ state: ns, ...dm, pendingPlacement: null });
+        broadcastCompressed();
+        handleFinishedGame(ns);
+        return;
+      }
       // Just set as pending — user must confirm
       set({ pendingPlacement: key });
     },
@@ -1023,6 +1064,7 @@ interface GameStore {
         else if (card === 'road_building') session?.send('intent', { action: 'playRoadBuilding', playerId: localPlayerId });
         else if (card === 'year_of_plenty') session?.send('intent', { action: 'playYearOfPlenty', playerId: localPlayerId, r1: params?.r1, r2: params?.r2 });
         else if (card === 'monopoly') session?.send('intent', { action: 'playMonopoly', playerId: localPlayerId, resource: params?.resource });
+        else if (card === 'demolish') session?.send('intent', { action: 'playDemolish', playerId: localPlayerId, target: params?.target });
         return;
       }
 
@@ -1037,6 +1079,10 @@ interface GameStore {
         set({ state: Engine.playYearOfPlenty(state, state.currentPlayer, params.r1 as ResourceType, params.r2 as ResourceType) });
       } else if (card === 'monopoly' && params?.resource) {
         set({ state: Engine.playMonopoly(state, state.currentPlayer, params.resource as ResourceType) });
+      } else if (card === 'demolish' && params?.target) {
+        const ns = Engine.playDemolish(state, state.currentPlayer, params.target as 'city' | 'settlement' | 'road');
+        const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
+        set({ state: ns, ...dm });
       }
       broadcastCompressed();
     },
