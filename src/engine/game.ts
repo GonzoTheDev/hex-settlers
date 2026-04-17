@@ -706,7 +706,9 @@ export function playerTrade(state: GameState, fromId: number, toId: number, offe
 
 export function endTurn(state: GameState): GameState {
   if (state.phase === 'finished') return state;
+  if (state.demolishPending) return state; // must finish demolishing first
   const s = deepClone(state);
+  s.demolishPending = null;
   
   const gotDoubles = s.rolledDoubles;
   s.rolledDoubles = false;
