@@ -17,6 +17,7 @@ export function DevCardDialog({ onClose }: { onClose: () => void }) {
   const [r1, setR1] = useState<ResourceType>('wood');
   const [r2, setR2] = useState<ResourceType>('wood');
   const [mRes, setMRes] = useState<ResourceType>('wood');
+  const [demolishTarget, setDemolishTarget] = useState<'city' | 'settlement' | 'road'>('city');
 
   if (!state) return null;
   const player = state.players[state.currentPlayer];
@@ -34,6 +35,7 @@ export function DevCardDialog({ onClose }: { onClose: () => void }) {
     if (!sel) return;
     if (sel === 'year_of_plenty') playDevCard(sel, { r1, r2 });
     else if (sel === 'monopoly') playDevCard(sel, { resource: mRes });
+    else if (sel === 'demolish') playDevCard(sel, { target: demolishTarget });
     else playDevCard(sel);
     onClose();
   };
@@ -63,6 +65,19 @@ export function DevCardDialog({ onClose }: { onClose: () => void }) {
             <select value={mRes} onChange={e => setMRes(e.target.value as ResourceType)} className="border rounded p-1 text-sm w-full bg-background text-foreground">
               {ALL_RESOURCES.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
+          )}
+          {sel === 'demolish' && (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">Choose what to destroy. Pieces return to the owner's pool.</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['city', 'settlement', 'road'] as const).map(t => (
+                  <button key={t} onClick={() => setDemolishTarget(t)}
+                    className={`p-2 rounded border text-xs capitalize ${demolishTarget === t ? 'border-primary bg-primary/10' : 'border-border'}`}>
+                    {t === 'road' ? '2 Roads' : `1 ${t}`}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           <Button onClick={handlePlay} disabled={!sel} className="w-full">Play Card</Button>
         </div>
