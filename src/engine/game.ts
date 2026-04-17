@@ -579,14 +579,17 @@ export function playMonopoly(state: GameState, playerId: number, resource: Resou
   return s;
 }
 
-export function playDemolish(state: GameState, playerId: number): GameState {
+export function playDemolish(state: GameState, playerId: number, target: 'city' | 'settlement' | 'road'): GameState {
   if (state.phase === 'finished') return state;
+  if (state.demolishPending) return state;
   const s = deepClone(state);
   const idx = findPlayableCardIndex(s.players[playerId], 'demolish');
   if (idx === -1) return state;
   s.players[playerId].devCards.splice(idx, 1);
   s.players[playerId].devCardPlayedThisTurn = true;
-  s.log = [...s.log, `${s.players[playerId].name} played Demolish`];
+  s.demolishPending = { playerId, type: target, left: target === 'road' ? 2 : 1 };
+  const label = target === 'road' ? '2 roads' : `1 ${target}`;
+  s.log = [...s.log, `💥 ${s.players[playerId].name} played Demolish (${label})`];
   return s;
 }
 
@@ -608,14 +611,23 @@ export function getDemolishableRoads(state: GameState, playerId: number): string
     .map(e => e.key);
 }
 
+function consumeDemolish(s: GameState, playerId: number, type: 'city' | 'settlement' | 'road') {
+  if (!s.demolishPending || s.demolishPending.playerId !== playerId || s.demolishPending.type !== type) return false;
+  s.demolishPending = { ...s.demolishPending, left: s.demolishPending.left - 1 };
+  if (s.demolishPending.left <= 0) s.demolishPending = null;
+  return true;
+}
+
 export function demolishCity(state: GameState, playerId: number, vk: string): GameState {
   const v = state.vertices[vk];
   if (!v?.building || v.building.type !== 'city' || v.building.player === playerId) return state;
+  if (!state.demolishPending || state.demolishPending.playerId !== playerId || state.demolishPending.type !== 'city') return state;
   const s = deepClone(state);
   const ownerId = v.building.player;
   s.vertices[vk] = { ...s.vertices[vk], building: null };
   s.players[ownerId].citiesLeft++;
   s.log = [...s.log, `💥 ${s.players[playerId].name} demolished ${s.players[ownerId].name}'s city`];
+  consumeDemolish(s, playerId, 'city');
   updateLongestRoad(s);
   checkWinner(s);
   return s;
@@ -624,11 +636,13 @@ export function demolishCity(state: GameState, playerId: number, vk: string): Ga
 export function demolishSettlement(state: GameState, playerId: number, vk: string): GameState {
   const v = state.vertices[vk];
   if (!v?.building || v.building.type !== 'settlement' || v.building.player === playerId) return state;
+  if (!state.demolishPending || state.demolishPending.playerId !== playerId || state.demolishPending.type !== 'settlement') return state;
   const s = deepClone(state);
   const ownerId = v.building.player;
   s.vertices[vk] = { ...s.vertices[vk], building: null };
   s.players[ownerId].settlementsLeft++;
   s.log = [...s.log, `💥 ${s.players[playerId].name} demolished ${s.players[ownerId].name}'s settlement`];
+  consumeDemolish(s, playerId, 'settlement');
   updateLongestRoad(s);
   checkWinner(s);
   return s;
@@ -637,11 +651,13 @@ export function demolishSettlement(state: GameState, playerId: number, vk: strin
 export function demolishRoad(state: GameState, playerId: number, ek: string): GameState {
   const e = state.edges[ek];
   if (!e?.road || e.road.player === playerId) return state;
+  if (!state.demolishPending || state.demolishPending.playerId !== playerId || state.demolishPending.type !== 'road') return state;
   const s = deepClone(state);
   const ownerId = e.road.player;
   s.edges[ek] = { ...s.edges[ek], road: null };
   s.players[ownerId].roadsLeft++;
   s.log = [...s.log, `💥 ${s.players[playerId].name} demolished ${s.players[ownerId].name}'s road`];
+  consumeDemolish(s, playerId, 'road');
   updateLongestRoad(s);
   checkWinner(s);
   return s;
