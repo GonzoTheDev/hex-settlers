@@ -61,8 +61,9 @@ export function GameStatsDialog() {
   };
 
   // Tiebreaker: buildings placed first, then total resources collected
+  const limits = state.pieceLimits ?? { settlements: 5, cities: 4, roads: 15 };
   const tieScore = (p: typeof players[0]): number => {
-    const buildings = ((5 - p.settlementsLeft) * 1) + ((4 - p.citiesLeft) * 2) + (15 - p.roadsLeft);
+    const buildings = ((limits.settlements - p.settlementsLeft) * 1) + ((limits.cities - p.citiesLeft) * 2) + (limits.roads - p.roadsLeft);
     const totalResCollected = hasStats
       ? (Object.values(state.stats[p.id].resourcesReceived) as number[]).reduce((s, v) => s + v, 0)
       : (Object.values(p.resources) as number[]).reduce((s, v) => s + v, 0);
