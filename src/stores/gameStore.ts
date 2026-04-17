@@ -381,6 +381,10 @@ interface GameStore {
       case 'playRoadBuilding': ns = Engine.playRoadBuilding(state, pid); break;
       case 'playYearOfPlenty': ns = Engine.playYearOfPlenty(state, pid, intent.r1, intent.r2); break;
       case 'playMonopoly': ns = Engine.playMonopoly(state, pid, intent.resource); break;
+      case 'playDemolish': ns = Engine.playDemolish(state, pid, intent.target); break;
+      case 'demolishCity': ns = Engine.demolishCity(state, pid, intent.key); break;
+      case 'demolishSettlement': ns = Engine.demolishSettlement(state, pid, intent.key); break;
+      case 'demolishRoad': ns = Engine.demolishRoad(state, pid, intent.key); break;
       case 'bankTrade': ns = Engine.bankTrade(state, pid, intent.give, intent.recv); break;
       case 'endTurn': if (state.currentPlayer === pid && (state.phase === 'main' || state.phase === 'roll')) {
         let cur = state;
@@ -1030,6 +1034,7 @@ interface GameStore {
         else if (card === 'road_building') session?.send('intent', { action: 'playRoadBuilding', playerId: localPlayerId });
         else if (card === 'year_of_plenty') session?.send('intent', { action: 'playYearOfPlenty', playerId: localPlayerId, r1: params?.r1, r2: params?.r2 });
         else if (card === 'monopoly') session?.send('intent', { action: 'playMonopoly', playerId: localPlayerId, resource: params?.resource });
+        else if (card === 'demolish') session?.send('intent', { action: 'playDemolish', playerId: localPlayerId, target: params?.target });
         return;
       }
 
@@ -1044,6 +1049,10 @@ interface GameStore {
         set({ state: Engine.playYearOfPlenty(state, state.currentPlayer, params.r1 as ResourceType, params.r2 as ResourceType) });
       } else if (card === 'monopoly' && params?.resource) {
         set({ state: Engine.playMonopoly(state, state.currentPlayer, params.resource as ResourceType) });
+      } else if (card === 'demolish' && params?.target) {
+        const ns = Engine.playDemolish(state, state.currentPlayer, params.target as 'city' | 'settlement' | 'road');
+        const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
+        set({ state: ns, ...dm });
       }
       broadcastCompressed();
     },
