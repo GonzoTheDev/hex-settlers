@@ -24,7 +24,7 @@ function deepClone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard', vpTarget: number = 10, hideNumbers: boolean = false, sixSevenMode: boolean = false): GameState {
+export function createGame(playerNames: string[], playerColors?: string[], turnTimerSeconds?: number | null, mapSize: MapSize = 'standard', vpTarget: number = 10, hideNumbers: boolean = false, sixSevenMode: boolean = false, pieceLimits?: { settlements: number; cities: number; roads: number }): GameState {
   const size = hexSizeForMap(mapSize);
   const hexes = generateHexes(mapSize);
 
@@ -40,11 +40,16 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
   const desertHex = hexes.find(h => h.terrain === 'desert')!;
 
   const isMega = mapSize === 'mega';
+  const limits = pieceLimits ?? {
+    settlements: isMega ? 8 : 5,
+    cities: isMega ? 8 : 4,
+    roads: isMega ? 20 : 15,
+  };
   const players: PlayerState[] = playerNames.map((name, i) => ({
     id: i, name, color: playerColors?.[i] ?? PLAYER_COLORS[i],
     resources: { wood: 1, wheat: 1, sheep: 1, brick: 1, ore: 1 }, devCards: [],
     knightsPlayed: 0, hasLongestRoad: false, hasLargestArmy: false, longestRoadLength: 0,
-    ports: [], settlementsLeft: isMega ? 8 : 5, citiesLeft: isMega ? 8 : 4, roadsLeft: isMega ? 20 : 15,
+    ports: [], settlementsLeft: limits.settlements, citiesLeft: limits.cities, roadsLeft: limits.roads,
     devCardsBoughtThisTurn: [], devCardPlayedThisTurn: false, resigned: false, resignedAt: null,
   }));
 
@@ -67,6 +72,7 @@ export function createGame(playerNames: string[], playerColors?: string[], turnT
     stats: playerNames.map(() => emptyPlayerStats()),
     cancelVote: null,
     demolishPending: null,
+    pieceLimits: limits,
   };
 }
 

@@ -130,6 +130,7 @@ export interface GameState {
   stats: PlayerStats[];
   cancelVote: { active: boolean; votes: Record<number, boolean>; initiator: number; initiationsUsed: Record<number, number>; startedAt: number } | null;
   demolishPending: { playerId: number; type: 'city' | 'settlement' | 'road'; left: number } | null;
+  pieceLimits: { settlements: number; cities: number; roads: number };
 }
 
 export function emptyResources(): Record<ResourceType, number> {
