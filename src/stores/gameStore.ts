@@ -240,6 +240,13 @@ interface GameStore {
   const deriveMode = (state: GameState, pid: number): { mode: Mode; validTargets: string[] } => {
     if (state.phase === 'finished') return { mode: 'none', validTargets: [] };
     if (state.phase === 'map_vote') return { mode: 'none', validTargets: [] };
+    // Active demolish — only the demolishing player has interactive targets
+    if (state.demolishPending && state.demolishPending.playerId === pid) {
+      const t = state.demolishPending.type;
+      if (t === 'city') return { mode: 'demolish_city', validTargets: Engine.getDemolishableCities(state, pid) };
+      if (t === 'settlement') return { mode: 'demolish_settlement', validTargets: Engine.getDemolishableSettlements(state, pid) };
+      return { mode: 'demolish_road', validTargets: Engine.getDemolishableRoads(state, pid) };
+    }
     if (state.currentPlayer !== pid && state.phase !== 'robber_discard') {
       return { mode: 'none', validTargets: [] };
     }
