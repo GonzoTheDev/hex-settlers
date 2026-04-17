@@ -135,7 +135,7 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
   return undefined;
 }
 
-type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building';
+type Mode = 'none' | 'setup_settlement' | 'setup_road' | 'place_road' | 'place_settlement' | 'place_city' | 'move_robber' | 'road_building' | 'demolish_city' | 'demolish_settlement' | 'demolish_road';
 
 interface LobbyPlayer { name: string; color: string; clientId?: string; isAi?: boolean; aiDifficulty?: AiDifficulty }
 
