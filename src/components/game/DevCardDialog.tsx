@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 const NAMES: Record<DevCardType, string> = {
   knight: '⚔️ Knight', road_building: '🛤 Road Building',
   year_of_plenty: '🎁 Year of Plenty', monopoly: '💰 Monopoly', victory_point: '⭐ VP',
+  demolish: '💥 Demolish',
 };
 
 export function DevCardDialog({ onClose }: { onClose: () => void }) {
