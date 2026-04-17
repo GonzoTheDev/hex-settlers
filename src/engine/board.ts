@@ -109,6 +109,28 @@ const MAP_CONFIGS: Record<MapSize, { radius: number; terrains: TerrainType[]; nu
       2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 3, 4, 5, 9, 10, 11, 6, 8,
     ],
   },
+  mega: {
+    radius: 8,
+    terrains: [
+      // 217 hexes total: 43 each resource type, 2 desert
+      ...Array(43).fill('forest' as TerrainType),
+      ...Array(43).fill('fields' as TerrainType),
+      ...Array(43).fill('pasture' as TerrainType),
+      ...Array(43).fill('hills' as TerrainType),
+      ...Array(43).fill('mountains' as TerrainType),
+      ...Array(2).fill('desert' as TerrainType),
+    ],
+    numbers: (() => {
+      // 215 numbers needed (217 - 2 deserts). Weight 6 and 8 slightly less than middle dice probabilities; mirror epic distribution scaled.
+      const counts: Record<number, number> = { 2: 10, 3: 22, 4: 22, 5: 22, 6: 22, 8: 22, 9: 22, 10: 22, 11: 22, 12: 10 };
+      // total = 10+22*8+10 = 196, need 215 -> add 19 more across 3..11
+      const fillers = [3,4,5,6,8,9,10,11,3,4,5,6,8,9,10,11,3,4,5];
+      for (const n of fillers) counts[n]++;
+      const arr: number[] = [];
+      for (const [n, c] of Object.entries(counts)) for (let i = 0; i < c; i++) arr.push(Number(n));
+      return arr;
+    })(),
+  },
   epic: {
     radius: 6,
     terrains: [
@@ -140,6 +162,7 @@ export function hexSizeForMap(mapSize: MapSize): number {
     case 'huge': return 30;
     case 'enormous': return 26;
     case 'epic': return 22;
+    case 'mega': return 17;
   }
 }
 
@@ -217,12 +240,13 @@ const PORT_COUNTS: Record<MapSize, number> = {
   huge: 15,
   enormous: 18,
   epic: 22,
+  mega: 28,
 };
 
 function getPortTypes(count: number, mapSize: MapSize = 'standard'): { type: 'generic' | ResourceType; ratio: number }[] {
   const resources: ResourceType[] = ['wood', 'wheat', 'sheep', 'brick', 'ore'];
   const ports: { type: 'generic' | ResourceType; ratio: number }[] = [];
-  const resourcePortCount = mapSize === 'epic' ? 2 : 1;
+  const resourcePortCount = mapSize === 'mega' ? 4 : mapSize === 'epic' ? 2 : 1;
   for (const r of resources) {
     for (let i = 0; i < resourcePortCount; i++) ports.push({ type: r, ratio: 2 });
   }
