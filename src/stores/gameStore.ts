@@ -833,15 +833,45 @@ interface GameStore {
     },
 
     onVertexClick: (key) => {
-      const { state, mode, validTargets } = get();
+      const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
+      // Demolish acts immediately, no confirm step
+      if (mode === 'demolish_city' || mode === 'demolish_settlement') {
+        const action = mode === 'demolish_city' ? 'demolishCity' : 'demolishSettlement';
+        if (networkMode === 'client') {
+          session?.send('intent', { action, key, playerId: localPlayerId });
+          return;
+        }
+        const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+        const ns = mode === 'demolish_city'
+          ? Engine.demolishCity(state, pid, key)
+          : Engine.demolishSettlement(state, pid, key);
+        const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
+        set({ state: ns, ...dm, pendingPlacement: null });
+        broadcastCompressed();
+        handleFinishedGame(ns);
+        return;
+      }
       // Just set as pending — user must confirm
       set({ pendingPlacement: key });
     },
 
     onEdgeClick: (key) => {
-      const { state, mode, validTargets } = get();
+      const { state, mode, validTargets, networkMode, session, localPlayerId } = get();
       if (!state || state.phase === 'finished' || !validTargets.includes(key)) return;
+      if (mode === 'demolish_road') {
+        if (networkMode === 'client') {
+          session?.send('intent', { action: 'demolishRoad', key, playerId: localPlayerId });
+          return;
+        }
+        const pid = networkMode === 'local' ? state.currentPlayer : localPlayerId;
+        const ns = Engine.demolishRoad(state, pid, key);
+        const dm = networkMode === 'local' ? deriveModeForLocal(ns) : deriveMode(ns, localPlayerId);
+        set({ state: ns, ...dm, pendingPlacement: null });
+        broadcastCompressed();
+        handleFinishedGame(ns);
+        return;
+      }
       // Just set as pending — user must confirm
       set({ pendingPlacement: key });
     },
