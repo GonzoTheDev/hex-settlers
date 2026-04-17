@@ -68,7 +68,7 @@ export function DevCardDialog({ onClose }: { onClose: () => void }) {
           )}
           {sel === 'demolish' && (
             <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">Choose what to destroy. Pieces return to the owner's pool.</p>
+              <p className="text-xs text-muted-foreground">Choose what to demolish from your own pieces. They return to your pool to rebuild elsewhere.</p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(['city', 'settlement', 'road'] as const).map(t => (
                   <button key={t} onClick={() => setDemolishTarget(t)}

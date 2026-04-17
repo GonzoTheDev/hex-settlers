@@ -595,19 +595,19 @@ export function playDemolish(state: GameState, playerId: number, target: 'city' 
 
 export function getDemolishableCities(state: GameState, playerId: number): string[] {
   return Object.values(state.vertices)
-    .filter(v => v.building && v.building.type === 'city' && v.building.player !== playerId)
+    .filter(v => v.building && v.building.type === 'city' && v.building.player === playerId)
     .map(v => v.key);
 }
 
 export function getDemolishableSettlements(state: GameState, playerId: number): string[] {
   return Object.values(state.vertices)
-    .filter(v => v.building && v.building.type === 'settlement' && v.building.player !== playerId)
+    .filter(v => v.building && v.building.type === 'settlement' && v.building.player === playerId)
     .map(v => v.key);
 }
 
 export function getDemolishableRoads(state: GameState, playerId: number): string[] {
   return Object.values(state.edges)
-    .filter(e => e.road && e.road.player !== playerId)
+    .filter(e => e.road && e.road.player === playerId)
     .map(e => e.key);
 }
 
@@ -620,13 +620,12 @@ function consumeDemolish(s: GameState, playerId: number, type: 'city' | 'settlem
 
 export function demolishCity(state: GameState, playerId: number, vk: string): GameState {
   const v = state.vertices[vk];
-  if (!v?.building || v.building.type !== 'city' || v.building.player === playerId) return state;
+  if (!v?.building || v.building.type !== 'city' || v.building.player !== playerId) return state;
   if (!state.demolishPending || state.demolishPending.playerId !== playerId || state.demolishPending.type !== 'city') return state;
   const s = deepClone(state);
-  const ownerId = v.building.player;
   s.vertices[vk] = { ...s.vertices[vk], building: null };
-  s.players[ownerId].citiesLeft++;
-  s.log = [...s.log, `💥 ${s.players[playerId].name} demolished ${s.players[ownerId].name}'s city`];
+  s.players[playerId].citiesLeft++;
+  s.log = [...s.log, `💥 ${s.players[playerId].name} demolished their own city`];
   consumeDemolish(s, playerId, 'city');
   updateLongestRoad(s);
   checkWinner(s);
@@ -635,13 +634,12 @@ export function demolishCity(state: GameState, playerId: number, vk: string): Ga
 
 export function demolishSettlement(state: GameState, playerId: number, vk: string): GameState {
   const v = state.vertices[vk];
-  if (!v?.building || v.building.type !== 'settlement' || v.building.player === playerId) return state;
+  if (!v?.building || v.building.type !== 'settlement' || v.building.player !== playerId) return state;
   if (!state.demolishPending || state.demolishPending.playerId !== playerId || state.demolishPending.type !== 'settlement') return state;
   const s = deepClone(state);
-  const ownerId = v.building.player;
   s.vertices[vk] = { ...s.vertices[vk], building: null };
-  s.players[ownerId].settlementsLeft++;
-  s.log = [...s.log, `💥 ${s.players[playerId].name} demolished ${s.players[ownerId].name}'s settlement`];
+  s.players[playerId].settlementsLeft++;
+  s.log = [...s.log, `💥 ${s.players[playerId].name} demolished their own settlement`];
   consumeDemolish(s, playerId, 'settlement');
   updateLongestRoad(s);
   checkWinner(s);
@@ -650,13 +648,12 @@ export function demolishSettlement(state: GameState, playerId: number, vk: strin
 
 export function demolishRoad(state: GameState, playerId: number, ek: string): GameState {
   const e = state.edges[ek];
-  if (!e?.road || e.road.player === playerId) return state;
+  if (!e?.road || e.road.player !== playerId) return state;
   if (!state.demolishPending || state.demolishPending.playerId !== playerId || state.demolishPending.type !== 'road') return state;
   const s = deepClone(state);
-  const ownerId = e.road.player;
   s.edges[ek] = { ...s.edges[ek], road: null };
-  s.players[ownerId].roadsLeft++;
-  s.log = [...s.log, `💥 ${s.players[playerId].name} demolished ${s.players[ownerId].name}'s road`];
+  s.players[playerId].roadsLeft++;
+  s.log = [...s.log, `💥 ${s.players[playerId].name} demolished their own road`];
   consumeDemolish(s, playerId, 'road');
   updateLongestRoad(s);
   checkWinner(s);
