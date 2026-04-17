@@ -452,6 +452,36 @@ const Lobby = () => {
                   </div>
                 </div>
 
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-card-foreground block">🧱 Pieces per Player (3-100)</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { key: 'settlements', label: '🏠 Settlements' },
+                      { key: 'cities', label: '🏛️ Cities' },
+                      { key: 'roads', label: '🛣️ Roads' },
+                    ] as const).map(({ key, label }) => (
+                      <div key={key} className="space-y-1">
+                        <label className="text-xs text-muted-foreground block text-center">{label}</label>
+                        <Input
+                          type="number"
+                          min={3}
+                          max={100}
+                          value={store.pieceLimits[key]}
+                          onChange={(e) => {
+                            const raw = parseInt(e.target.value, 10);
+                            if (Number.isNaN(raw)) return;
+                            const clamped = Math.max(3, Math.min(100, raw));
+                            const next = { ...store.pieceLimits, [key]: clamped };
+                            store.setPieceLimits(next);
+                            store.session?.send('lobby_piece_limits', { pieceLimits: next });
+                          }}
+                          className="text-center"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="flex items-center justify-between px-2">
                   <label className="text-sm font-medium text-card-foreground">🙈 Hide Numbers During Setup</label>
                   <Switch
@@ -481,6 +511,7 @@ const Lobby = () => {
                 {store.mapSize && <p>🗺️ Map: {MAP_SIZE_OPTIONS.find(o => o.value === store.mapSize)?.label ?? store.mapSize}</p>}
                 {store.turnTimerSeconds && <p>⏱ Turn timer: {store.turnTimerSeconds >= 60 ? `${store.turnTimerSeconds / 60}m` : `${store.turnTimerSeconds}s`}</p>}
                 <p>🏆 Victory: {store.vpTarget} VP</p>
+                <p>🧱 Pieces: {store.pieceLimits.settlements} settlements, {store.pieceLimits.cities} cities, {store.pieceLimits.roads} roads</p>
                 {store.hideNumbers && <p>🙈 Numbers hidden during setup</p>}
                 {store.sixSevenMode && <p>🎲 6-7 Mode enabled</p>}
               </div>

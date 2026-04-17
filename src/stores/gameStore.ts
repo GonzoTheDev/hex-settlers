@@ -19,8 +19,9 @@ async function updateEloAfterGame(state: GameState, playerAuthIds: Record<number
   if (winnerId === null || winnerId === undefined) return undefined;
 
   // Tiebreaker helper: buildings placed first, then total resources collected
+  const limits = state.pieceLimits ?? { settlements: 5, cities: 4, roads: 15 };
   const tieScore = (p: PlayerState): number => {
-    const buildings = ((5 - p.settlementsLeft) * 1) + ((4 - p.citiesLeft) * 2) + (15 - p.roadsLeft);
+    const buildings = ((limits.settlements - p.settlementsLeft) * 1) + ((limits.cities - p.citiesLeft) * 2) + (limits.roads - p.roadsLeft);
     const totalResCollected = state.stats && state.stats[p.id]
       ? (Object.values(state.stats[p.id].resourcesReceived) as number[]).reduce((s, v) => s + v, 0)
       : (Object.values(p.resources) as number[]).reduce((s, v) => s + v, 0);
@@ -176,6 +177,7 @@ interface GameStore {
   playerAuthIds: Record<number, string>;
   hideNumbers: boolean;
   sixSevenMode: boolean;
+  pieceLimits: { settlements: number; cities: number; roads: number };
   eloChanges: Record<string, number> | null; // authId -> elo delta
   aiPlayers: Record<number, AiDifficulty>; // playerIndex -> difficulty
   addAiPlayer: (difficulty: AiDifficulty) => void;
@@ -192,6 +194,7 @@ interface GameStore {
   setLobbyPlayerColor: (playerIndex: number, color: string) => void;
   setMapSize: (size: MapSize) => void;
   setVpTarget: (vp: number) => void;
+  setPieceLimits: (limits: { settlements: number; cities: number; roads: number }) => void;
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
   onHexClick: (key: string, fromHexKey?: string) => void;
@@ -518,6 +521,7 @@ interface GameStore {
            store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
            store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
            store.session?.send('lobby_six_seven', { sixSevenMode: get().sixSevenMode });
+           store.session?.send('lobby_piece_limits', { pieceLimits: get().pieceLimits });
         } else {
           if (store.lobbyPlayers.length >= 8) return;
           // Reject guests from ranked lobbies
@@ -543,6 +547,7 @@ interface GameStore {
           store.session?.send('lobby_vp_target', { vpTarget: get().vpTarget });
           store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
           store.session?.send('lobby_six_seven', { sixSevenMode: get().sixSevenMode });
+          store.session?.send('lobby_piece_limits', { pieceLimits: get().pieceLimits });
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
@@ -572,6 +577,8 @@ interface GameStore {
         set({ hideNumbers: data.hideNumbers });
       } else if (type === 'lobby_six_seven') {
         set({ sixSevenMode: data.sixSevenMode });
+      } else if (type === 'lobby_piece_limits') {
+        set({ pieceLimits: data.pieceLimits });
       } else if (type === 'join_error') {
         if (data.clientId === store.clientId) {
           set({ lobbyError: data.error });
@@ -649,6 +656,7 @@ interface GameStore {
     playerAuthIds: {} as Record<number, string>,
     hideNumbers: false,
     sixSevenMode: false,
+    pieceLimits: { settlements: 5, cities: 4, roads: 15 },
     eloChanges: null as Record<string, number> | null,
     aiPlayers: {} as Record<number, AiDifficulty>,
 
@@ -712,6 +720,14 @@ interface GameStore {
     setVpTarget: (vp) => set({ vpTarget: vp }),
     setHideNumbers: (hide) => set({ hideNumbers: hide }),
     setSixSevenMode: (enabled) => set({ sixSevenMode: enabled }),
+    setPieceLimits: (limits) => {
+      const clamped = {
+        settlements: Math.max(3, Math.min(100, Math.floor(limits.settlements))),
+        cities: Math.max(3, Math.min(100, Math.floor(limits.cities))),
+        roads: Math.max(3, Math.min(100, Math.floor(limits.roads))),
+      };
+      set({ pieceLimits: clamped });
+    },
 
     setLobbyPlayerColor: (playerIndex, color) => {
       const { lobbyPlayers, networkMode, session } = get();
@@ -727,7 +743,7 @@ interface GameStore {
     startGame: (names, colors, timerSeconds, mapSize) => {
       resetPingNotes();
       const ms = mapSize ?? get().mapSize;
-      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget, get().hideNumbers, get().sixSevenMode);
+      const state = Engine.createGame(names, colors, timerSeconds, ms, get().vpTarget, get().hideNumbers, get().sixSevenMode, get().pieceLimits);
       const dm = deriveModeForLocal(state);
       set({ state, ...dm, networkMode: 'local', localPlayerId: 0 });
     },
@@ -793,7 +809,7 @@ interface GameStore {
     startNetworkGame: () => {
       const { lobbyPlayers, session, networkMode, turnTimerSeconds, mapSize, gameSessionId, aiPlayers } = get();
       if (networkMode !== 'host' || lobbyPlayers.length < 2) return;
-      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget, get().hideNumbers, get().sixSevenMode);
+      const state = Engine.createGame(lobbyPlayers.map(p => p.name), lobbyPlayers.map(p => p.color), turnTimerSeconds, mapSize, get().vpTarget, get().hideNumbers, get().sixSevenMode, get().pieceLimits);
       const dm = deriveMode(state, 0);
       set({ state, ...dm });
       session?.send('state_update', state);
