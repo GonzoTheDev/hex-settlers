@@ -177,6 +177,7 @@ interface GameStore {
   playerAuthIds: Record<number, string>;
   hideNumbers: boolean;
   sixSevenMode: boolean;
+  pieceLimits: { settlements: number; cities: number; roads: number };
   eloChanges: Record<string, number> | null; // authId -> elo delta
   aiPlayers: Record<number, AiDifficulty>; // playerIndex -> difficulty
   addAiPlayer: (difficulty: AiDifficulty) => void;
@@ -193,6 +194,7 @@ interface GameStore {
   setLobbyPlayerColor: (playerIndex: number, color: string) => void;
   setMapSize: (size: MapSize) => void;
   setVpTarget: (vp: number) => void;
+  setPieceLimits: (limits: { settlements: number; cities: number; roads: number }) => void;
   onVertexClick: (key: string) => void;
   onEdgeClick: (key: string) => void;
   onHexClick: (key: string, fromHexKey?: string) => void;
