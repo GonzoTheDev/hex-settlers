@@ -645,6 +645,8 @@ export function demolishRoad(state: GameState, playerId: number, ek: string): Ga
   checkWinner(s);
   return s;
 }
+
+export function bankTrade(state: GameState, playerId: number, give: ResourceType, get: ResourceType): GameState {
   if (state.phase === 'finished') return state;
   const player = state.players[playerId];
   let ratio = 4;
