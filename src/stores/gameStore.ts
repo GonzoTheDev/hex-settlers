@@ -511,6 +511,9 @@ interface GameStore {
           );
           set({ lobbyPlayers: updatedLobby });
           store.session?.send('reconnect', { clientId: data.clientId, playerIndex, state: store.state });
+          // Share gameSessionId so reconnecting client can mark game finished if it ends up last to leave.
+          const gsId = get().gameSessionId;
+          if (gsId) store.session?.send('game_session_id', { gameSessionId: gsId });
           return;
         }
         
@@ -537,6 +540,7 @@ interface GameStore {
            store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
            store.session?.send('lobby_six_seven', { sixSevenMode: get().sixSevenMode });
            store.session?.send('lobby_piece_limits', { pieceLimits: get().pieceLimits });
+           { const gsId = get().gameSessionId; if (gsId) store.session?.send('game_session_id', { gameSessionId: gsId }); }
         } else {
           if (store.lobbyPlayers.length >= 8) return;
           // Reject guests from ranked lobbies
@@ -563,6 +567,7 @@ interface GameStore {
           store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
           store.session?.send('lobby_six_seven', { sixSevenMode: get().sixSevenMode });
           store.session?.send('lobby_piece_limits', { pieceLimits: get().pieceLimits });
+          { const gsId = get().gameSessionId; if (gsId) store.session?.send('game_session_id', { gameSessionId: gsId }); }
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
@@ -594,6 +599,67 @@ interface GameStore {
         set({ sixSevenMode: data.sixSevenMode });
       } else if (type === 'lobby_piece_limits') {
         set({ pieceLimits: data.pieceLimits });
+      } else if (type === 'game_session_id') {
+        // Track the session id so any client can mark it finished if they end up last to leave.
+        set({ gameSessionId: data.gameSessionId });
+      } else if (type === 'host_migrate') {
+        // Host has gracefully left the game. The designated client takes over as host;
+        // everyone else just keeps playing (the new host will continue broadcasting state).
+        const payload = data as {
+          newHostClientId: string;
+          state: GameState;
+          lobbyPlayers: LobbyPlayer[];
+          aiPlayers: Record<number, AiDifficulty>;
+          playerAuthIds: Record<number, string>;
+          turnTimerSeconds: number | null;
+          mapSize: MapSize;
+          vpTarget: number;
+          hideNumbers: boolean;
+          sixSevenMode: boolean;
+          pieceLimits: { settlements: number; cities: number; roads: number };
+          gameSessionId: string | null;
+          isRanked: boolean;
+        };
+        if (payload.newHostClientId === store.clientId) {
+          // I am the new host — switch authority.
+          const myNewIdx = payload.lobbyPlayers.findIndex(p => p.clientId === store.clientId);
+          const dm = deriveMode(payload.state, myNewIdx >= 0 ? myNewIdx : store.localPlayerId);
+          set({
+            networkMode: 'host',
+            state: payload.state,
+            lobbyPlayers: payload.lobbyPlayers,
+            aiPlayers: payload.aiPlayers,
+            playerAuthIds: payload.playerAuthIds,
+            turnTimerSeconds: payload.turnTimerSeconds,
+            mapSize: payload.mapSize,
+            vpTarget: payload.vpTarget,
+            hideNumbers: payload.hideNumbers,
+            sixSevenMode: payload.sixSevenMode,
+            pieceLimits: payload.pieceLimits,
+            gameSessionId: payload.gameSessionId,
+            isRanked: payload.isRanked,
+            localPlayerId: myNewIdx >= 0 ? myNewIdx : store.localPlayerId,
+            ...dm,
+          });
+          // Re-broadcast state so any late-joiners and the in-flight clients all converge.
+          store.session?.send('state_update', compressState(payload.state));
+          if (payload.gameSessionId) store.session?.send('game_session_id', { gameSessionId: payload.gameSessionId });
+          // Append a system log entry so players see the migration.
+          const ns = { ...payload.state, log: [...payload.state.log, '👑 Host left — host migrated to ' + payload.lobbyPlayers[myNewIdx]?.name] };
+          set({ state: ns });
+          store.session?.send('state_update', compressState(ns));
+          // Resume AI scheduling if it's an AI's turn.
+          scheduleAiTurn();
+        } else {
+          // I'm just a regular client — keep my client mode but track the new state/session id.
+          const dm = deriveMode(payload.state, store.localPlayerId);
+          set({
+            state: payload.state,
+            gameSessionId: payload.gameSessionId,
+            lobbyPlayers: payload.lobbyPlayers,
+            ...dm,
+          });
+        }
       } else if (type === 'join_error') {
         if (data.clientId === store.clientId) {
           set({ lobbyError: data.error });
@@ -833,13 +899,55 @@ interface GameStore {
       if (isRanked) {
         session?.send('elo_update_info', { playerAuthIds, isRanked });
       }
+      // Share gameSessionId so clients can mark finished if they become the last to leave
+      if (gameSessionId) session?.send('game_session_id', { gameSessionId });
       if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize });
       scheduleAiTurn();
     },
 
     leaveRoom: () => {
       if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
-      get().session?.disconnect();
+      const { session, networkMode, state, gameSessionId, lobbyPlayers, localPlayerId, aiPlayers, playerAuthIds, turnTimerSeconds, mapSize, vpTarget, hideNumbers, sixSevenMode, pieceLimits, isRanked } = get();
+
+      const isInLobby = !state;
+      const isFinished = state?.phase === 'finished';
+      const isHost = networkMode === 'host';
+
+      // Identify human clients other than me — candidates to take over hosting.
+      const humanClientIndices = lobbyPlayers
+        .map((p, i) => ({ p, i }))
+        .filter(({ p, i }) => i !== localPlayerId && !p.isAi && p.clientId);
+
+      if (isHost && !isInLobby && !isFinished && humanClientIndices.length > 0) {
+        // Host is leaving an in-progress game with other humans still present → migrate host.
+        const next = humanClientIndices[0];
+        session?.send('host_migrate', {
+          newHostClientId: next.p.clientId,
+          state,
+          lobbyPlayers,
+          aiPlayers,
+          playerAuthIds,
+          turnTimerSeconds,
+          mapSize,
+          vpTarget,
+          hideNumbers,
+          sixSevenMode,
+          pieceLimits,
+          gameSessionId,
+          isRanked,
+        });
+      } else if (isHost && gameSessionId) {
+        // Host leaving an empty/finished/lobby session — mark finished (no humans to continue).
+        updateGameStatus(gameSessionId, 'finished');
+      } else if (!isHost && session && gameSessionId) {
+        // Client leaving — if I'm the last presence on the channel, mark finished.
+        const presence = session.getPresenceCount();
+        if (presence <= 1) {
+          updateGameStatus(gameSessionId, 'finished');
+        }
+      }
+
+      session?.disconnect();
       set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {}, awaitingReconnect: false, aiPlayers: {}, eloChanges: null });
     },
 
