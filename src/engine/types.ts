@@ -1,6 +1,6 @@
 export type TerrainType = 'forest' | 'fields' | 'pasture' | 'hills' | 'mountains' | 'desert';
 export type ResourceType = 'wood' | 'wheat' | 'sheep' | 'brick' | 'ore';
-export type DevCardType = 'knight' | 'road_building' | 'year_of_plenty' | 'monopoly' | 'victory_point' | 'demolish';
+export type DevCardType = 'knight' | 'road_building' | 'year_of_plenty' | 'monopoly' | 'victory_point';
 export type GamePhase = 'map_vote' | 'setup_settlement' | 'setup_road' | 'roll' | 'robber_discard' | 'robber_move' | 'robber_steal' | 'robber_desert_reward' | 'main' | 'finished';
 export type MapSize = 'small' | 'standard' | 'large' | 'huge' | 'enormous' | 'epic' | 'mega';
 export type AiDifficulty = 'easy' | 'medium' | 'hard';
@@ -129,7 +129,6 @@ export interface GameState {
   sixSevenMode: boolean;
   stats: PlayerStats[];
   cancelVote: { active: boolean; votes: Record<number, boolean>; initiator: number; initiationsUsed: Record<number, number>; startedAt: number } | null;
-  demolishPending: { playerId: number; type: 'city' | 'settlement' | 'road'; left: number } | null;
   pieceLimits: { settlements: number; cities: number; roads: number };
 }
 

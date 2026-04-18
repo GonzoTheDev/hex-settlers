@@ -14,7 +14,6 @@ const DEV_CARD_INFO: Record<DevCardType, { name: string; icon: string; desc: str
   year_of_plenty: { name: 'Year of Plenty', icon: '🎁', desc: 'Take any 2 resources from the bank for free.' },
   monopoly: { name: 'Monopoly', icon: '💰', desc: 'Name a resource — every other player must give you all of that resource.' },
   victory_point: { name: 'Victory Point', icon: '⭐', desc: 'Worth 1 victory point. Kept secret until you win!' },
-  demolish: { name: 'Demolish', icon: '💥', desc: 'Destroy 1 of your own cities, 1 settlement, or 2 roads. Pieces return to your pool to be rebuilt elsewhere.' },
 };
 
 export function PlayerPanel() {

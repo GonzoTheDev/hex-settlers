@@ -42,8 +42,8 @@ export function HexBoard() {
   const [robberDrag, setRobberDrag] = useState<{ fromHex: string; cx: number; cy: number } | null>(null);
 
 
-  const isVertexMode = ['setup_settlement', 'place_settlement', 'place_city', 'demolish_city', 'demolish_settlement'].includes(mode);
-  const isEdgeMode = ['setup_road', 'place_road', 'road_building', 'demolish_road'].includes(mode);
+  const isVertexMode = ['setup_settlement', 'place_settlement', 'place_city'].includes(mode);
+  const isEdgeMode = ['setup_road', 'place_road', 'road_building'].includes(mode);
   const isHexMode = mode === 'move_robber';
   const isInteractiveMode = isVertexMode || isEdgeMode || isHexMode;
 
