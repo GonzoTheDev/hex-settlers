@@ -228,6 +228,7 @@ interface GameStore {
   let pingTimestamps: number[] = [];
   let pingCooldownUntil = 0;
   let aiTimeout: ReturnType<typeof setTimeout> | null = null;
+  const _finalStateSaved = new Set<string>();
 
   // These will be set inside the store closure
   let _scheduleAiTurn: () => void = () => {};
@@ -276,21 +277,33 @@ interface GameStore {
     if (state.phase !== 'finished') return;
 
     const gsId = get().gameSessionId;
+    const aiCount = Object.keys(get().aiPlayers).length;
     const winnerName = state.winner !== undefined && state.winner !== null ? state.players[state.winner]?.name : undefined;
     if (gsId) {
-      updateGameStatus(gsId, 'finished', { winnerName });
-      // Persist compressed final state so admins can review stats after everyone leaves.
-      try {
-        const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-        const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-        fetch(`${SUPABASE_URL}/functions/v1/admin?action=save_final_state`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
-          body: JSON.stringify({ game_session_id: gsId, final_state: compressState(state) }),
-        }).catch(e => console.warn('save_final_state failed:', e));
-      } catch (e) {
-        console.warn('save_final_state error:', e);
+      // Avoid double-saving the snapshot if checkWinner triggers handleFinishedGame multiple times.
+      if (!_finalStateSaved.has(gsId)) {
+        _finalStateSaved.add(gsId);
+        updateGameStatus(gsId, 'finished', { winnerName, aiPlayerCount: aiCount });
+        // Persist compressed final state so admins can review stats after everyone leaves.
+        try {
+          const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+          const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+          const payload = JSON.stringify({ game_session_id: gsId, final_state: compressState(state) });
+          console.log('[FinalState] Saving snapshot for game', gsId, 'payload bytes:', payload.length);
+          fetch(`${SUPABASE_URL}/functions/v1/admin?action=save_final_state`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+            body: payload,
+            keepalive: true,
+          })
+            .then(r => r.json().then(j => console.log('[FinalState] Save result:', r.status, j)))
+            .catch(e => console.warn('[FinalState] save_final_state failed:', e));
+        } catch (e) {
+          console.warn('[FinalState] save_final_state error:', e);
+        }
       }
+    } else {
+      console.warn('[FinalState] No gameSessionId — snapshot not saved.');
     }
 
     const { isRanked, playerAuthIds } = get();
@@ -913,7 +926,7 @@ interface GameStore {
       }
       // Share gameSessionId so clients can mark finished if they become the last to leave
       if (gameSessionId) session?.send('game_session_id', { gameSessionId });
-      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize });
+      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize, aiPlayerCount: Object.keys(aiPlayers).length });
       scheduleAiTurn();
     },
 

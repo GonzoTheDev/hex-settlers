@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
     if (action === 'create_game') {
       // Create game session
       const { data, error } = await supabase.from('game_sessions').insert({
-        room_code, host_name, player_count: 1, map_size, status: 'lobby', is_public: is_public ?? false, is_ranked: is_ranked ?? false, lobby_name: lobby_name ?? null
+        room_code, host_name, player_count: 1, map_size, status: 'lobby', is_public: is_public ?? false, is_ranked: is_ranked ?? false, lobby_name: lobby_name ?? null, ai_player_count: body.ai_player_count ?? 0
       }).select().single()
       if (error) return json({ error: error.message }, 500)
 
@@ -104,6 +104,7 @@ Deno.serve(async (req) => {
         }
         if (player_count !== undefined) updates.player_count = player_count
         if (map_size) updates.map_size = map_size
+        if (body.ai_player_count !== undefined) updates.ai_player_count = body.ai_player_count
         await supabase.from('game_sessions').update(updates).eq('id', game_session_id)
       }
       return json({ success: true })

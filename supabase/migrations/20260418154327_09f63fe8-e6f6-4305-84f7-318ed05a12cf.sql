@@ -1,0 +1,1 @@
+ALTER TABLE public.game_sessions ADD COLUMN IF NOT EXISTS ai_player_count INTEGER NOT NULL DEFAULT 0;

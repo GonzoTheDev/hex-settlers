@@ -148,6 +148,7 @@ export type Database = {
       }
       game_sessions: {
         Row: {
+          ai_player_count: number
           created_at: string | null
           ended_at: string | null
           final_state: Json | null
@@ -164,6 +165,7 @@ export type Database = {
           winner_name: string | null
         }
         Insert: {
+          ai_player_count?: number
           created_at?: string | null
           ended_at?: string | null
           final_state?: Json | null
@@ -180,6 +182,7 @@ export type Database = {
           winner_name?: string | null
         }
         Update: {
+          ai_player_count?: number
           created_at?: string | null
           ended_at?: string | null
           final_state?: Json | null
