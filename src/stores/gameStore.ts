@@ -190,6 +190,7 @@ interface GameStore {
   joinRoom: (code: string, playerName: string, authId?: string) => Promise<void>;
   startNetworkGame: () => void;
   leaveRoom: () => void;
+  kickPlayer: (index: number) => void;
   setLobbyTimerSeconds: (seconds: number | null) => void;
   setLobbyPlayerColor: (playerIndex: number, color: string) => void;
   setMapSize: (size: MapSize) => void;
