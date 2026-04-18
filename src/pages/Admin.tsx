@@ -723,12 +723,24 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish, a
                       </span>
                     )}
                     {ps.ip_address && (
-                      <button
-                        onClick={() => onBlockIp(ps.ip_address)}
-                        className="text-xs text-destructive hover:underline font-mono"
-                      >
-                        {ps.ip_address}
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <a
+                          href={`https://iplocation.com/?ip=${ps.ip_address}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-foreground hover:underline font-mono"
+                          title="Look up IP on iplocation.com"
+                        >
+                          {ps.ip_address}
+                        </a>
+                        <button
+                          onClick={() => onBlockIp(ps.ip_address)}
+                          className="text-xs text-destructive hover:bg-destructive/10 rounded px-1"
+                          title="Block this IP"
+                        >
+                          🚫
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
