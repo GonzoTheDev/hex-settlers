@@ -1027,6 +1027,7 @@ interface GameStore {
       session?.send('lobby_update', players);
     },
 
+    voteMap: (vote) => {
       const { state, networkMode, session, localPlayerId } = get();
       if (!state || state.phase !== 'map_vote') return;
 
