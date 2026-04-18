@@ -419,12 +419,15 @@ export default function Admin() {
                         </td>
                         <td className="p-3">
                           {u.last_ip ? (
-                            <button
-                              onClick={() => { setBlockIp(u.last_ip!); setActiveTab('ips'); }}
-                              className="text-xs font-mono text-muted-foreground hover:text-destructive hover:underline"
+                            <a
+                              href={`https://iplocation.com/?ip=${u.last_ip}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-mono text-muted-foreground hover:text-foreground hover:underline"
+                              title="Look up IP on iplocation.com"
                             >
                               {u.last_ip}
-                            </button>
+                            </a>
                           ) : (
                             <span className="text-xs text-muted-foreground/50">—</span>
                           )}
@@ -557,12 +560,15 @@ export default function Admin() {
                             </span>
                           </td>
                           <td className="p-3">
-                            <button
-                              onClick={() => { setBlockIp(p.ip_address); setActiveTab('ips'); }}
-                              className="text-xs font-mono text-muted-foreground hover:text-destructive hover:underline"
+                            <a
+                              href={`https://iplocation.com/?ip=${p.ip_address}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-mono text-muted-foreground hover:text-foreground hover:underline"
+                              title="Look up IP on iplocation.com"
                             >
                               {p.ip_address}
-                            </button>
+                            </a>
                           </td>
                           <td className="p-3 text-xs text-muted-foreground">
                             {p.city && p.city !== 'Unknown' ? `${p.city}${p.region ? `, ${p.region}` : ''}` : '—'}
