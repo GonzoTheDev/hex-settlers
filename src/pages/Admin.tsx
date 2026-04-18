@@ -337,6 +337,7 @@ export default function Admin() {
               {activeGames.length === 0 && <p className="text-muted-foreground text-sm">No active games right now.</p>}
               {activeGames.map(g => (
                 <GameCard key={g.id} game={g} expanded={expandedGame === g.id}
+                  adminPassword={password!}
                   onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
                   onSpectate={() => handleSpectate(g.room_code)}
                   onBlockIp={(ip) => { setBlockIp(ip); setActiveTab('ips'); }}
@@ -348,6 +349,7 @@ export default function Admin() {
               <h2 className="text-xl font-bold text-foreground">📜 Game History ({finishedGames.length})</h2>
               {finishedGames.map(g => (
                 <GameCard key={g.id} game={g} expanded={expandedGame === g.id}
+                  adminPassword={password!}
                   onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
                   onBlockIp={(ip) => { setBlockIp(ip); setActiveTab('ips'); }}
                 />
@@ -637,11 +639,12 @@ function StatCard({ label, value, emoji }: { label: string; value: number; emoji
   );
 }
 
-function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish }: {
+function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish, adminPassword }: {
   game: GameSession; expanded: boolean; onToggle: () => void;
   onSpectate?: () => void;
   onBlockIp: (ip: string) => void;
   onFinish?: () => void;
+  adminPassword: string;
 }) {
   const statusColors: Record<string, string> = {
     lobby: 'bg-accent/20 text-accent-foreground',
