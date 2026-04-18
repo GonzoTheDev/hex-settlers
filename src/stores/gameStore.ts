@@ -926,7 +926,7 @@ interface GameStore {
       }
       // Share gameSessionId so clients can mark finished if they become the last to leave
       if (gameSessionId) session?.send('game_session_id', { gameSessionId });
-      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize });
+      if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize, aiPlayerCount: Object.keys(aiPlayers).length });
       scheduleAiTurn();
     },
 
