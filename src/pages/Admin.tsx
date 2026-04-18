@@ -23,6 +23,7 @@ interface GameSession {
   room_code: string;
   host_name: string;
   player_count: number;
+  ai_player_count?: number | null;
   map_size: string;
   status: string;
   started_at: string | null;
@@ -652,6 +653,17 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish, a
     finished: 'bg-muted text-muted-foreground',
   };
 
+  const fmt = (s: string | null) => s ? new Date(s).toLocaleString() : '—';
+  const duration = (() => {
+    if (!game.started_at) return null;
+    const end = game.ended_at ? new Date(game.ended_at).getTime() : Date.now();
+    const ms = end - new Date(game.started_at).getTime();
+    if (ms < 0) return null;
+    const mins = Math.floor(ms / 60000);
+    const hrs = Math.floor(mins / 60);
+    return hrs > 0 ? `${hrs}h ${mins % 60}m` : `${mins}m`;
+  })();
+
   return (
     <div className="bg-card rounded-xl border overflow-hidden">
       <button onClick={onToggle} className="w-full p-4 flex items-center justify-between text-left hover:bg-muted/30 transition-colors">
@@ -662,8 +674,12 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish, a
           <span className="font-medium text-foreground">{game.room_code}</span>
           <span className="text-sm text-muted-foreground">by {game.host_name}</span>
           <span className="text-sm text-muted-foreground">👥 {game.player_count}</span>
+          {(game.ai_player_count ?? 0) > 0 && (
+            <span className="text-sm text-muted-foreground">🤖 {game.ai_player_count}</span>
+          )}
           {game.map_size && <span className="text-xs text-muted-foreground uppercase bg-muted px-1.5 py-0.5 rounded">{game.map_size}</span>}
           {game.winner_name && <span className="text-sm text-yellow-500">🏆 {game.winner_name}</span>}
+          {duration && <span className="text-xs text-muted-foreground">⏱ {duration}</span>}
         </div>
         <span className="text-muted-foreground text-xs">{expanded ? '▲' : '▼'}</span>
       </button>

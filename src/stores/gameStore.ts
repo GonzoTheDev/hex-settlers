@@ -228,6 +228,7 @@ interface GameStore {
   let pingTimestamps: number[] = [];
   let pingCooldownUntil = 0;
   let aiTimeout: ReturnType<typeof setTimeout> | null = null;
+  const _finalStateSaved = new Set<string>();
 
   // These will be set inside the store closure
   let _scheduleAiTurn: () => void = () => {};
