@@ -15,18 +15,27 @@ const RES_ICON: Record<string, string> = {
 interface Props {
   roomCode: string;
   hostName: string;
+  gameId: string;
+  status: string;
+  adminPassword: string;
 }
 
 /**
- * Admin-only live game stats viewer. Joins the realtime channel as a passive
- * listener and re-renders stats whenever the host broadcasts a state update.
- * Does NOT touch the global game store.
+ * Admin live/final game stats viewer.
+ * - For active games: joins the realtime channel as a passive listener.
+ * - For finished games: fetches the persisted final compressed state from the DB
+ *   (falls back to live channel if DB has no snapshot, e.g. older games).
+ * Stats only need players, stats, vertices.building, edges.road, pieceLimits —
+ * none of which require the static board topology, so compressed state is enough.
  */
-export function LiveGameStatsDialog({ roomCode, hostName }: Props) {
+export function LiveGameStatsDialog({ roomCode, hostName, gameId, status, adminPassword }: Props) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<GameState | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadedFromDb, setLoadedFromDb] = useState(false);
+
+  const isFinished = status === 'finished';
 
   useEffect(() => {
     if (!open) return;
@@ -34,12 +43,29 @@ export function LiveGameStatsDialog({ roomCode, hostName }: Props) {
     let cancelled = false;
 
     (async () => {
+      // 1. For finished games, try DB snapshot first.
+      if (isFinished) {
+        try {
+          const res = await fetch(
+            `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin?action=get_final_state&game_id=${gameId}`,
+            { headers: { 'x-admin-password': adminPassword, 'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } },
+          );
+          const data = await res.json();
+          if (cancelled) return;
+          if (data?.final_state) {
+            setState(data.final_state as GameState);
+            setLoadedFromDb(true);
+            return; // Don't bother joining the channel
+          }
+        } catch (e) {
+          console.warn('get_final_state failed:', e);
+        }
+      }
+
+      // 2. Otherwise (active game, or finished game with no DB snapshot), join channel.
       try {
         session = new GameSession(roomCode, (type, data) => {
           if (type !== 'state_update') return;
-          // Compressed state still carries everything the stats view needs:
-          // players, stats, winner, vertices.building, edges.road, pieceLimits.
-          // Vertex coordinates / adjacency are not required for stats.
           const raw = data as GameState | CompressedGameState;
           const next = (isCompressed(raw) ? raw : raw) as unknown as GameState;
           setState(next);
@@ -61,28 +87,32 @@ export function LiveGameStatsDialog({ roomCode, hostName }: Props) {
       setConnected(false);
       setState(null);
       setError(null);
+      setLoadedFromDb(false);
     };
-  }, [open, roomCode]);
+  }, [open, roomCode, gameId, isFinished, adminPassword]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setOpen(true)}>
-        <Eye className="h-4 w-4" /> Live Stats
+        <Eye className="h-4 w-4" /> {isFinished ? 'Final Stats' : 'Live Stats'}
       </Button>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
-            <BarChart3 className="h-5 w-5" /> Live Stats — {roomCode}
+            <BarChart3 className="h-5 w-5" /> {isFinished ? 'Final Stats' : 'Live Stats'} — {roomCode}
             <span className="text-xs font-normal text-muted-foreground">host: {hostName}</span>
+            {loadedFromDb && (
+              <span className="ml-auto text-[10px] uppercase tracking-wide text-muted-foreground">📦 saved snapshot</span>
+            )}
           </DialogTitle>
         </DialogHeader>
 
         {error && <div className="text-sm text-destructive">⚠️ {error}</div>}
         {!error && !state && (
           <div className="text-sm text-muted-foreground italic">
-            {connected
-              ? 'Connected — waiting for state broadcast. If the game is finished and all players have left, no live state is available.'
-              : 'Connecting…'}
+            {isFinished
+              ? 'No saved snapshot for this game, and no players are still connected to broadcast it.'
+              : (connected ? 'Connected — waiting for state broadcast from host…' : 'Connecting…')}
           </div>
         )}
         {state && <StatsView state={state} />}
@@ -188,9 +218,8 @@ function StatsView({ state }: { state: GameState }) {
               )}
             </div>
 
-            {/* Current hand (admin overwatch — visible regardless of privacy) */}
             <div className="bg-secondary/20 rounded-md p-2">
-              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">Current Hand</div>
+              <div className="text-[11px] font-medium text-muted-foreground mb-1.5">Final Hand</div>
               <div className="flex gap-3">
                 {ALL_RESOURCES.map(r => (
                   <div key={r} className="flex flex-col items-center">
@@ -261,7 +290,7 @@ function StatsView({ state }: { state: GameState }) {
                 </div>
               </div>
             ) : (
-              <div className="text-xs text-muted-foreground italic">Stats not available yet (game may still be in setup).</div>
+              <div className="text-xs text-muted-foreground italic">Stats not available.</div>
             )}
           </div>
         );
