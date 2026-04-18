@@ -371,6 +371,17 @@ const Lobby = () => {
                           ✕
                         </button>
                       )}
+                      {!isAi && isHost && i !== 0 && (
+                        <button
+                          onClick={() => {
+                            if (confirm(`Kick ${p.name} from the lobby?`)) store.kickPlayer(i);
+                          }}
+                          className="ml-auto text-xs text-destructive hover:text-destructive/80 cursor-pointer"
+                          title="Kick player"
+                        >
+                          ✕ Kick
+                        </button>
+                      )}
                     </div>
                     {(isMe || (isAi && isHost)) && (
                       <ColorPicker
