@@ -686,6 +686,12 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish, a
 
       {expanded && (
         <div className="px-4 pb-4 space-y-3 border-t border-border/50">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 text-xs">
+            <div><span className="text-muted-foreground">Created:</span> <span className="text-foreground">{fmt(game.created_at)}</span></div>
+            <div><span className="text-muted-foreground">Started:</span> <span className="text-foreground">{fmt(game.started_at)}</span></div>
+            <div><span className="text-muted-foreground">Ended:</span> <span className="text-foreground">{fmt(game.ended_at)}</span></div>
+            <div><span className="text-muted-foreground">AI players:</span> <span className="text-foreground">{game.ai_player_count ?? 0}</span></div>
+          </div>
           <div className="flex gap-2 flex-wrap pt-3">
             {onSpectate && game.status !== 'finished' && (
               <Button size="sm" variant="outline" onClick={onSpectate}>
