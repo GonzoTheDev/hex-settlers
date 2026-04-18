@@ -706,6 +706,12 @@ interface GameStore {
           store.session?.disconnect();
           set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], clientId: null });
         }
+      } else if (type === 'kicked') {
+        if (data.clientId === store.clientId) {
+          set({ lobbyError: 'You were kicked from the lobby by the host.' });
+          store.session?.disconnect();
+          set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], clientId: null, state: null, mode: 'none', validTargets: [] });
+        }
       } else if (type === 'reconnect') {
         if (data.clientId !== store.clientId) return;
         const state = data.state as GameState;
