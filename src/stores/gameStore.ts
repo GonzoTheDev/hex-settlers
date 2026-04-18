@@ -594,6 +594,67 @@ interface GameStore {
         set({ sixSevenMode: data.sixSevenMode });
       } else if (type === 'lobby_piece_limits') {
         set({ pieceLimits: data.pieceLimits });
+      } else if (type === 'game_session_id') {
+        // Track the session id so any client can mark it finished if they end up last to leave.
+        set({ gameSessionId: data.gameSessionId });
+      } else if (type === 'host_migrate') {
+        // Host has gracefully left the game. The designated client takes over as host;
+        // everyone else just keeps playing (the new host will continue broadcasting state).
+        const payload = data as {
+          newHostClientId: string;
+          state: GameState;
+          lobbyPlayers: LobbyPlayer[];
+          aiPlayers: Record<number, AiDifficulty>;
+          playerAuthIds: Record<number, string>;
+          turnTimerSeconds: number | null;
+          mapSize: MapSize;
+          vpTarget: number;
+          hideNumbers: boolean;
+          sixSevenMode: boolean;
+          pieceLimits: { settlements: number; cities: number; roads: number };
+          gameSessionId: string | null;
+          isRanked: boolean;
+        };
+        if (payload.newHostClientId === store.clientId) {
+          // I am the new host — switch authority.
+          const myNewIdx = payload.lobbyPlayers.findIndex(p => p.clientId === store.clientId);
+          const dm = deriveMode(payload.state, myNewIdx >= 0 ? myNewIdx : store.localPlayerId);
+          set({
+            networkMode: 'host',
+            state: payload.state,
+            lobbyPlayers: payload.lobbyPlayers,
+            aiPlayers: payload.aiPlayers,
+            playerAuthIds: payload.playerAuthIds,
+            turnTimerSeconds: payload.turnTimerSeconds,
+            mapSize: payload.mapSize,
+            vpTarget: payload.vpTarget,
+            hideNumbers: payload.hideNumbers,
+            sixSevenMode: payload.sixSevenMode,
+            pieceLimits: payload.pieceLimits,
+            gameSessionId: payload.gameSessionId,
+            isRanked: payload.isRanked,
+            localPlayerId: myNewIdx >= 0 ? myNewIdx : store.localPlayerId,
+            ...dm,
+          });
+          // Re-broadcast state so any late-joiners and the in-flight clients all converge.
+          store.session?.send('state_update', compressState(payload.state));
+          if (payload.gameSessionId) store.session?.send('game_session_id', { gameSessionId: payload.gameSessionId });
+          // Append a system log entry so players see the migration.
+          const ns = { ...payload.state, log: [...payload.state.log, '👑 Host left — host migrated to ' + payload.lobbyPlayers[myNewIdx]?.name] };
+          set({ state: ns });
+          store.session?.send('state_update', compressState(ns));
+          // Resume AI scheduling if it's an AI's turn.
+          _scheduleAiTurn();
+        } else {
+          // I'm just a regular client — keep my client mode but track the new state/session id.
+          const dm = deriveMode(payload.state, store.localPlayerId);
+          set({
+            state: payload.state,
+            gameSessionId: payload.gameSessionId,
+            lobbyPlayers: payload.lobbyPlayers,
+            ...dm,
+          });
+        }
       } else if (type === 'join_error') {
         if (data.clientId === store.clientId) {
           set({ lobbyError: data.error });
