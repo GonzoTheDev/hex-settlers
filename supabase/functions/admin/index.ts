@@ -12,6 +12,27 @@ function json(data: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders })
 
+  const url = new URL(req.url)
+  const action = url.searchParams.get('action')
+
+  // Public action: clients save the final compressed game state when a game ends.
+  // No admin password required since hosts (not admins) make this call.
+  if (action === 'save_final_state' && req.method === 'POST') {
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    )
+    try {
+      const { game_session_id, final_state } = await req.json()
+      if (!game_session_id || !final_state) return json({ error: 'game_session_id and final_state required' }, 400)
+      const { error } = await supabase.from('game_sessions').update({ final_state }).eq('id', game_session_id)
+      if (error) return json({ error: error.message }, 500)
+      return json({ success: true })
+    } catch (e) {
+      return json({ error: (e as Error).message }, 500)
+    }
+  }
+
   const adminPassword = Deno.env.get('ADMIN_PASSWORD')
   const password = req.headers.get('x-admin-password')
   if (!password || password !== adminPassword) {
@@ -23,10 +44,15 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
   )
 
-  const url = new URL(req.url)
-  const action = url.searchParams.get('action')
-
   try {
+    if (action === 'get_final_state') {
+      const gameId = url.searchParams.get('game_id')
+      if (!gameId) return json({ error: 'game_id required' }, 400)
+      const { data, error } = await supabase.from('game_sessions').select('final_state').eq('id', gameId).maybeSingle()
+      if (error) return json({ error: error.message }, 500)
+      return json({ final_state: data?.final_state ?? null })
+    }
+
     if (action === 'dashboard') {
       const [games, blocked] = await Promise.all([
         supabase.from('game_sessions').select('*, player_sessions(*)').order('created_at', { ascending: false }).limit(100),

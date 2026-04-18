@@ -279,6 +279,18 @@ interface GameStore {
     const winnerName = state.winner !== undefined && state.winner !== null ? state.players[state.winner]?.name : undefined;
     if (gsId) {
       updateGameStatus(gsId, 'finished', { winnerName });
+      // Persist compressed final state so admins can review stats after everyone leaves.
+      try {
+        const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+        const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+        fetch(`${SUPABASE_URL}/functions/v1/admin?action=save_final_state`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+          body: JSON.stringify({ game_session_id: gsId, final_state: compressState(state) }),
+        }).catch(e => console.warn('save_final_state failed:', e));
+      } catch (e) {
+        console.warn('save_final_state error:', e);
+      }
     }
 
     const { isRanked, playerAuthIds } = get();
