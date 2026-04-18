@@ -128,11 +128,16 @@ async function trackVisitor(supabase: ReturnType<typeof createClient>, ip: strin
 async function getGeoInfo(ip: string): Promise<{ city: string; region: string; country: string }> {
   try {
     if (ip === 'unknown' || ip === '127.0.0.1') return { city: 'Unknown', region: 'Unknown', country: 'Unknown' }
-    const res = await fetch(`http://ip-api.com/json/${ip}?fields=city,regionName,country`)
+    // ipwho.is — free, no API key, HTTPS, generally accurate for European ISPs
+    const res = await fetch(`https://ipwho.is/${ip}?fields=success,city,region,country`)
     if (res.ok) {
       const data = await res.json()
-      return { city: data.city || 'Unknown', region: data.regionName || 'Unknown', country: data.country || 'Unknown' }
+      if (data?.success !== false) {
+        return { city: data.city || 'Unknown', region: data.region || 'Unknown', country: data.country || 'Unknown' }
+      }
     }
-  } catch {}
+  } catch (e) {
+    console.warn('getGeoInfo failed:', e)
+  }
   return { city: 'Unknown', region: 'Unknown', country: 'Unknown' }
 }
