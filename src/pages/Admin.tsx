@@ -568,7 +568,7 @@ export default function Admin() {
                               title="Look up IP on iplocation.com"
                             >
                               {p.ip_address}
-                            </button>
+                            </a>
                           </td>
                           <td className="p-3 text-xs text-muted-foreground">
                             {p.city && p.city !== 'Unknown' ? `${p.city}${p.region ? `, ${p.region}` : ''}` : '—'}
