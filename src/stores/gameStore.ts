@@ -985,7 +985,11 @@ interface GameStore {
         // Host leaving an empty/finished/lobby session — mark finished (no humans to continue).
         updateGameStatus(gameSessionId, 'finished');
       } else if (!isHost && session && gameSessionId) {
-        // Client leaving — if I'm the last presence on the channel, mark finished.
+        // Client leaving — if pre-game, notify host so they can remove me from lobby.
+        if (isInLobby) {
+          session.send('lobby_leave', { clientId: get().clientId });
+        }
+        // If I'm the last presence on the channel, mark finished.
         const presence = session.getPresenceCount();
         if (presence <= 1) {
           updateGameStatus(gameSessionId, 'finished');
