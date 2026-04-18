@@ -150,6 +150,7 @@ export type Database = {
         Row: {
           created_at: string | null
           ended_at: string | null
+          final_state: Json | null
           host_name: string
           id: string
           is_public: boolean
@@ -165,6 +166,7 @@ export type Database = {
         Insert: {
           created_at?: string | null
           ended_at?: string | null
+          final_state?: Json | null
           host_name: string
           id?: string
           is_public?: boolean
@@ -180,6 +182,7 @@ export type Database = {
         Update: {
           created_at?: string | null
           ended_at?: string | null
+          final_state?: Json | null
           host_name?: string
           id?: string
           is_public?: boolean
