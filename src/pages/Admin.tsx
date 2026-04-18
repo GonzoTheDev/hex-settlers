@@ -673,9 +673,8 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish }:
                 👁️ Spectate
               </Button>
             )}
-            {game.status !== 'finished' && (
-              <LiveGameStatsDialog roomCode={game.room_code} hostName={game.host_name} />
-            )}
+            <LiveGameStatsDialog roomCode={game.room_code} hostName={game.host_name} />
+
             {onFinish && game.status !== 'finished' && (
               <Button size="sm" variant="destructive" onClick={onFinish}>
                 🛑 Force Finish
