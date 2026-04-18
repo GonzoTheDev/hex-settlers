@@ -649,7 +649,7 @@ interface GameStore {
           set({ state: ns });
           store.session?.send('state_update', compressState(ns));
           // Resume AI scheduling if it's an AI's turn.
-          _scheduleAiTurn();
+          scheduleAiTurn();
         } else {
           // I'm just a regular client — keep my client mode but track the new state/session id.
           const dm = deriveMode(payload.state, store.localPlayerId);
