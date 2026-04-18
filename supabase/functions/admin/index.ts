@@ -44,10 +44,15 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
   )
 
-  const url = new URL(req.url)
-  const action = url.searchParams.get('action')
-
   try {
+    if (action === 'get_final_state') {
+      const gameId = url.searchParams.get('game_id')
+      if (!gameId) return json({ error: 'game_id required' }, 400)
+      const { data, error } = await supabase.from('game_sessions').select('final_state').eq('id', gameId).maybeSingle()
+      if (error) return json({ error: error.message }, 500)
+      return json({ final_state: data?.final_state ?? null })
+    }
+
     if (action === 'dashboard') {
       const [games, blocked] = await Promise.all([
         supabase.from('game_sessions').select('*, player_sessions(*)').order('created_at', { ascending: false }).limit(100),
