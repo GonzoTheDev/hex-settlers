@@ -190,6 +190,7 @@ interface GameStore {
   joinRoom: (code: string, playerName: string, authId?: string) => Promise<void>;
   startNetworkGame: () => void;
   leaveRoom: () => void;
+  kickPlayer: (index: number) => void;
   setLobbyTimerSeconds: (seconds: number | null) => void;
   setLobbyPlayerColor: (playerIndex: number, color: string) => void;
   setMapSize: (size: MapSize) => void;
@@ -591,6 +592,30 @@ interface GameStore {
         const updated = store.lobbyPlayers.map((p, i) => i === playerIndex ? { ...p, color } : p);
         set({ lobbyPlayers: updated });
         store.session?.send('lobby_update', updated);
+      } else if (type === 'lobby_leave') {
+        // Client gracefully left the lobby pre-game — remove them so they can rejoin.
+        if (store.state) return; // Game already started; ignore (use resign instead)
+        const idx = store.lobbyPlayers.findIndex(p => p.clientId === data.clientId);
+        if (idx <= 0) return; // 0 = host, can't leave themselves via this path
+        const players = store.lobbyPlayers.filter((_, i) => i !== idx);
+        // Re-index playerAuthIds to match new positions
+        const oldAuth = get().playerAuthIds;
+        const newAuth: Record<number, string> = {};
+        Object.entries(oldAuth).forEach(([k, v]) => {
+          const ki = Number(k);
+          if (ki < idx) newAuth[ki] = v;
+          else if (ki > idx) newAuth[ki - 1] = v;
+        });
+        // Re-index aiPlayers similarly
+        const oldAi = get().aiPlayers;
+        const newAi: Record<number, AiDifficulty> = {};
+        Object.entries(oldAi).forEach(([k, v]) => {
+          const ki = Number(k);
+          if (ki < idx) newAi[ki] = v;
+          else if (ki > idx) newAi[ki - 1] = v;
+        });
+        set({ lobbyPlayers: players, playerAuthIds: newAuth, aiPlayers: newAi });
+        store.session?.send('lobby_update', players);
       } else if (type === 'intent') {
         handleIntent(data);
       }
@@ -680,6 +705,12 @@ interface GameStore {
           // Disconnect and reset
           store.session?.disconnect();
           set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], clientId: null });
+        }
+      } else if (type === 'kicked') {
+        if (data.clientId === store.clientId) {
+          set({ lobbyError: 'You were kicked from the lobby by the host.' });
+          store.session?.disconnect();
+          set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], clientId: null, state: null, mode: 'none', validTargets: [] });
         }
       } else if (type === 'reconnect') {
         if (data.clientId !== store.clientId) return;
@@ -954,7 +985,11 @@ interface GameStore {
         // Host leaving an empty/finished/lobby session — mark finished (no humans to continue).
         updateGameStatus(gameSessionId, 'finished');
       } else if (!isHost && session && gameSessionId) {
-        // Client leaving — if I'm the last presence on the channel, mark finished.
+        // Client leaving — if pre-game, notify host so they can remove me from lobby.
+        if (isInLobby) {
+          session.send('lobby_leave', { clientId: get().clientId });
+        }
+        // If I'm the last presence on the channel, mark finished.
         const presence = session.getPresenceCount();
         if (presence <= 1) {
           updateGameStatus(gameSessionId, 'finished');
@@ -963,6 +998,33 @@ interface GameStore {
 
       session?.disconnect();
       set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {}, awaitingReconnect: false, aiPlayers: {}, eloChanges: null });
+    },
+
+    kickPlayer: (index) => {
+      const { networkMode, session, lobbyPlayers, state, aiPlayers, playerAuthIds } = get();
+      if (networkMode !== 'host') return;
+      if (state) return; // Only allowed pre-game
+      if (index <= 0 || index >= lobbyPlayers.length) return; // Can't kick host or invalid
+      const target = lobbyPlayers[index];
+      if (target.isAi) return; // Use removeAiPlayer for AI
+      const targetClientId = target.clientId;
+      const players = lobbyPlayers.filter((_, i) => i !== index);
+      // Re-index playerAuthIds and aiPlayers
+      const newAuth: Record<number, string> = {};
+      Object.entries(playerAuthIds).forEach(([k, v]) => {
+        const ki = Number(k);
+        if (ki < index) newAuth[ki] = v;
+        else if (ki > index) newAuth[ki - 1] = v;
+      });
+      const newAi: Record<number, AiDifficulty> = {};
+      Object.entries(aiPlayers).forEach(([k, v]) => {
+        const ki = Number(k);
+        if (ki < index) newAi[ki] = v;
+        else if (ki > index) newAi[ki - 1] = v;
+      });
+      set({ lobbyPlayers: players, playerAuthIds: newAuth, aiPlayers: newAi });
+      if (targetClientId) session?.send('kicked', { clientId: targetClientId });
+      session?.send('lobby_update', players);
     },
 
     voteMap: (vote) => {
