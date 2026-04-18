@@ -592,6 +592,30 @@ interface GameStore {
         const updated = store.lobbyPlayers.map((p, i) => i === playerIndex ? { ...p, color } : p);
         set({ lobbyPlayers: updated });
         store.session?.send('lobby_update', updated);
+      } else if (type === 'lobby_leave') {
+        // Client gracefully left the lobby pre-game — remove them so they can rejoin.
+        if (store.state) return; // Game already started; ignore (use resign instead)
+        const idx = store.lobbyPlayers.findIndex(p => p.clientId === data.clientId);
+        if (idx <= 0) return; // 0 = host, can't leave themselves via this path
+        const players = store.lobbyPlayers.filter((_, i) => i !== idx);
+        // Re-index playerAuthIds to match new positions
+        const oldAuth = get().playerAuthIds;
+        const newAuth: Record<number, string> = {};
+        Object.entries(oldAuth).forEach(([k, v]) => {
+          const ki = Number(k);
+          if (ki < idx) newAuth[ki] = v;
+          else if (ki > idx) newAuth[ki - 1] = v;
+        });
+        // Re-index aiPlayers similarly
+        const oldAi = get().aiPlayers;
+        const newAi: Record<number, AiDifficulty> = {};
+        Object.entries(oldAi).forEach(([k, v]) => {
+          const ki = Number(k);
+          if (ki < idx) newAi[ki] = v;
+          else if (ki > idx) newAi[ki - 1] = v;
+        });
+        set({ lobbyPlayers: players, playerAuthIds: newAuth, aiPlayers: newAi });
+        store.session?.send('lobby_update', players);
       } else if (type === 'intent') {
         handleIntent(data);
       }
