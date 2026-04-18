@@ -833,13 +833,55 @@ interface GameStore {
       if (isRanked) {
         session?.send('elo_update_info', { playerAuthIds, isRanked });
       }
+      // Share gameSessionId so clients can mark finished if they become the last to leave
+      if (gameSessionId) session?.send('game_session_id', { gameSessionId });
       if (gameSessionId) updateGameStatus(gameSessionId, 'playing', { playerCount: lobbyPlayers.length, mapSize });
       scheduleAiTurn();
     },
 
     leaveRoom: () => {
       if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
-      get().session?.disconnect();
+      const { session, networkMode, state, gameSessionId, lobbyPlayers, localPlayerId, aiPlayers, playerAuthIds, turnTimerSeconds, mapSize, vpTarget, hideNumbers, sixSevenMode, pieceLimits, isRanked } = get();
+
+      const isInLobby = !state;
+      const isFinished = state?.phase === 'finished';
+      const isHost = networkMode === 'host';
+
+      // Identify human clients other than me — candidates to take over hosting.
+      const humanClientIndices = lobbyPlayers
+        .map((p, i) => ({ p, i }))
+        .filter(({ p, i }) => i !== localPlayerId && !p.isAi && p.clientId);
+
+      if (isHost && !isInLobby && !isFinished && humanClientIndices.length > 0) {
+        // Host is leaving an in-progress game with other humans still present → migrate host.
+        const next = humanClientIndices[0];
+        session?.send('host_migrate', {
+          newHostClientId: next.p.clientId,
+          state,
+          lobbyPlayers,
+          aiPlayers,
+          playerAuthIds,
+          turnTimerSeconds,
+          mapSize,
+          vpTarget,
+          hideNumbers,
+          sixSevenMode,
+          pieceLimits,
+          gameSessionId,
+          isRanked,
+        });
+      } else if (isHost && gameSessionId) {
+        // Host leaving an empty/finished/lobby session — mark finished (no humans to continue).
+        updateGameStatus(gameSessionId, 'finished');
+      } else if (!isHost && session && gameSessionId) {
+        // Client leaving — if I'm the last presence on the channel, mark finished.
+        const presence = session.getPresenceCount();
+        if (presence <= 1) {
+          updateGameStatus(gameSessionId, 'finished');
+        }
+      }
+
+      session?.disconnect();
       set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {}, awaitingReconnect: false, aiPlayers: {}, eloChanges: null });
     },
 
