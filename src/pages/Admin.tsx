@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
+import { LiveGameStatsDialog } from '@/components/admin/LiveGameStatsDialog';
 
 interface PlayerSession {
   id: string;
@@ -671,6 +672,9 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish }:
               <Button size="sm" variant="outline" onClick={onSpectate}>
                 👁️ Spectate
               </Button>
+            )}
+            {game.status !== 'finished' && (
+              <LiveGameStatsDialog roomCode={game.room_code} hostName={game.host_name} />
             )}
             {onFinish && game.status !== 'finished' && (
               <Button size="sm" variant="destructive" onClick={onFinish}>
