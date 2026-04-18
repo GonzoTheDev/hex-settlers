@@ -511,6 +511,9 @@ interface GameStore {
           );
           set({ lobbyPlayers: updatedLobby });
           store.session?.send('reconnect', { clientId: data.clientId, playerIndex, state: store.state });
+          // Share gameSessionId so reconnecting client can mark game finished if it ends up last to leave.
+          const gsId = get().gameSessionId;
+          if (gsId) store.session?.send('game_session_id', { gameSessionId: gsId });
           return;
         }
         
@@ -537,6 +540,7 @@ interface GameStore {
            store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
            store.session?.send('lobby_six_seven', { sixSevenMode: get().sixSevenMode });
            store.session?.send('lobby_piece_limits', { pieceLimits: get().pieceLimits });
+           { const gsId = get().gameSessionId; if (gsId) store.session?.send('game_session_id', { gameSessionId: gsId }); }
         } else {
           if (store.lobbyPlayers.length >= 8) return;
           // Reject guests from ranked lobbies
@@ -563,6 +567,7 @@ interface GameStore {
           store.session?.send('lobby_hide_numbers', { hideNumbers: get().hideNumbers });
           store.session?.send('lobby_six_seven', { sixSevenMode: get().sixSevenMode });
           store.session?.send('lobby_piece_limits', { pieceLimits: get().pieceLimits });
+          { const gsId = get().gameSessionId; if (gsId) store.session?.send('game_session_id', { gameSessionId: gsId }); }
         }
       } else if (type === 'lobby_color_change') {
         const { playerIndex, color } = data;
