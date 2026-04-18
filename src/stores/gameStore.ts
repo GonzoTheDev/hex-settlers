@@ -1000,7 +1000,33 @@ interface GameStore {
       set({ session: null, roomCode: null, networkMode: 'local', lobbyPlayers: [], state: null, mode: 'none', validTargets: [], pendingPlacement: null, clientId: null, tradeOffer: null, lobbyError: null, gameSessionId: null, isSpectator: false, isRanked: false, playerAuthIds: {}, awaitingReconnect: false, aiPlayers: {}, eloChanges: null });
     },
 
-    voteMap: (vote) => {
+    kickPlayer: (index) => {
+      const { networkMode, session, lobbyPlayers, state, aiPlayers, playerAuthIds } = get();
+      if (networkMode !== 'host') return;
+      if (state) return; // Only allowed pre-game
+      if (index <= 0 || index >= lobbyPlayers.length) return; // Can't kick host or invalid
+      const target = lobbyPlayers[index];
+      if (target.isAi) return; // Use removeAiPlayer for AI
+      const targetClientId = target.clientId;
+      const players = lobbyPlayers.filter((_, i) => i !== index);
+      // Re-index playerAuthIds and aiPlayers
+      const newAuth: Record<number, string> = {};
+      Object.entries(playerAuthIds).forEach(([k, v]) => {
+        const ki = Number(k);
+        if (ki < index) newAuth[ki] = v;
+        else if (ki > index) newAuth[ki - 1] = v;
+      });
+      const newAi: Record<number, AiDifficulty> = {};
+      Object.entries(aiPlayers).forEach(([k, v]) => {
+        const ki = Number(k);
+        if (ki < index) newAi[ki] = v;
+        else if (ki > index) newAi[ki - 1] = v;
+      });
+      set({ lobbyPlayers: players, playerAuthIds: newAuth, aiPlayers: newAi });
+      if (targetClientId) session?.send('kicked', { clientId: targetClientId });
+      session?.send('lobby_update', players);
+    },
+
       const { state, networkMode, session, localPlayerId } = get();
       if (!state || state.phase !== 'map_vote') return;
 
