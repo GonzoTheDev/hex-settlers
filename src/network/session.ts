@@ -48,20 +48,22 @@ export class GameSession {
       this.onMsg(payload.type, payload.data);
     });
 
-    // Track presence changes
+    // Track presence changes — only fire onAllLeft when channel is TRULY empty
+    // (count === 0 means even our own presence is gone). We never auto-fire on count===1
+    // because being alone is normal in lobbies and would incorrectly mark them finished.
     this.channel.on('presence', { event: 'sync' }, () => {
       const state = this.channel.presenceState();
       const count = Object.keys(state).length;
-      
-      if (count <= 1 && this.onAllLeft) {
+
+      if (count === 0 && this.onAllLeft) {
         if (!this.emptyTimer) {
           this.emptyTimer = setTimeout(() => {
             const current = Object.keys(this.channel.presenceState()).length;
-            if (current <= 1 && this.onAllLeft) {
+            if (current === 0 && this.onAllLeft) {
               this.onAllLeft();
             }
             this.emptyTimer = null;
-          }, 60_000);
+          }, 30_000);
         }
       } else {
         if (this.emptyTimer) {
@@ -85,6 +87,11 @@ export class GameSession {
         }
       });
     });
+  }
+
+  /** My uid (presence key). Useful to identify myself in peer lists. */
+  getUid(): string {
+    return this.uid;
   }
 
   send(type: string, data: unknown) {
