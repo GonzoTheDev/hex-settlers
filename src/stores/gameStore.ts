@@ -319,7 +319,22 @@ interface GameStore {
           if (!s || s.phase !== 'robber_discard') return;
           // Make sure this AI player is still in pendingDiscards
           if (!s.pendingDiscards.includes(aiDiscarder)) { scheduleAiTurn(); return; }
-          const ns = aiStep(s, diff);
+          // Directly perform the discard for this specific AI player (not state.currentPlayer)
+          const player = s.players[aiDiscarder];
+          const total = Object.values(player.resources).reduce((a, b) => a + b, 0);
+          const needed = Math.floor(total / 2);
+          const cards: Record<string, number> = { wood: 0, wheat: 0, sheep: 0, brick: 0, ore: 0 };
+          let remaining = needed;
+          const sorted = (['wood', 'wheat', 'sheep', 'brick', 'ore'] as const)
+            .map(r => ({ r, count: player.resources[r] }))
+            .sort((a, b) => b.count - a.count);
+          for (const { r, count } of sorted) {
+            if (remaining <= 0) break;
+            const d = Math.min(count, remaining);
+            cards[r] = d;
+            remaining -= d;
+          }
+          const ns = Engine.discardHalf(s, aiDiscarder, cards as never);
           if (ns) applyAiState(ns);
         }, getAiDelay(diff));
         return;
