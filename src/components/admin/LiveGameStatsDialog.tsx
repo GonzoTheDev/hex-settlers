@@ -80,7 +80,9 @@ export function LiveGameStatsDialog({ roomCode, hostName }: Props) {
         {error && <div className="text-sm text-destructive">⚠️ {error}</div>}
         {!error && !state && (
           <div className="text-sm text-muted-foreground italic">
-            {connected ? 'Connected — waiting for next state broadcast from host…' : 'Connecting…'}
+            {connected
+              ? 'Connected — waiting for state broadcast. If the game is finished and all players have left, no live state is available.'
+              : 'Connecting…'}
           </div>
         )}
         {state && <StatsView state={state} />}
