@@ -112,11 +112,11 @@ Deno.serve(async (req) => {
 
     return json({ error: 'Unknown action' }, 400)
   } catch (e) {
-    return json({ error: e.message }, 500)
+    return json({ error: (e as Error).message }, 500)
   }
 })
 
-async function trackVisitor(supabase: ReturnType<typeof createClient>, ip: string) {
+async function trackVisitor(supabase: any, ip: string) {
   const { data } = await supabase.from('known_visitors').select('id, visit_count').eq('ip_address', ip).maybeSingle()
   if (data) {
     await supabase.from('known_visitors').update({ last_seen_at: new Date().toISOString(), visit_count: data.visit_count + 1 }).eq('id', data.id)
