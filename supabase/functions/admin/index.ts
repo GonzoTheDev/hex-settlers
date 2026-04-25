@@ -54,6 +54,29 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'dashboard') {
+      // Auto-mark abandoned sessions as finished:
+      //  - lobbies older than 6 hours that never started
+      //  - playing games older than 12 hours since they started
+      //  - any session created more than 24 hours ago that's still lobby/playing
+      const now = Date.now()
+      const sixHoursAgo = new Date(now - 6 * 60 * 60 * 1000).toISOString()
+      const twelveHoursAgo = new Date(now - 12 * 60 * 60 * 1000).toISOString()
+      const oneDayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString()
+      await Promise.all([
+        supabase.from('game_sessions')
+          .update({ status: 'finished', ended_at: new Date().toISOString() })
+          .eq('status', 'lobby')
+          .lt('created_at', sixHoursAgo),
+        supabase.from('game_sessions')
+          .update({ status: 'finished', ended_at: new Date().toISOString() })
+          .eq('status', 'playing')
+          .lt('started_at', twelveHoursAgo),
+        supabase.from('game_sessions')
+          .update({ status: 'finished', ended_at: new Date().toISOString() })
+          .in('status', ['lobby', 'playing'])
+          .lt('created_at', oneDayAgo),
+      ])
+
       const [games, blocked] = await Promise.all([
         supabase.from('game_sessions').select('*, player_sessions(*)').order('created_at', { ascending: false }).limit(100),
         supabase.from('blocked_ips').select('*').order('blocked_at', { ascending: false }),
