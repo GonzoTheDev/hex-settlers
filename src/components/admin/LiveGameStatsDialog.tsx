@@ -17,7 +17,7 @@ interface Props {
   hostName: string;
   gameId: string;
   status: string;
-  adminPassword: string;
+  getAdminHeaders: () => Promise<Record<string, string>>;
 }
 
 /**
@@ -28,7 +28,7 @@ interface Props {
  * Stats only need players, stats, vertices.building, edges.road, pieceLimits —
  * none of which require the static board topology, so compressed state is enough.
  */
-export function LiveGameStatsDialog({ roomCode, hostName, gameId, status, adminPassword }: Props) {
+export function LiveGameStatsDialog({ roomCode, hostName, gameId, status, getAdminHeaders }: Props) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<GameState | null>(null);
   const [connected, setConnected] = useState(false);
@@ -48,7 +48,7 @@ export function LiveGameStatsDialog({ roomCode, hostName, gameId, status, adminP
         try {
           const res = await fetch(
             `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin?action=get_final_state&game_id=${gameId}`,
-            { headers: { 'x-admin-password': adminPassword, 'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } },
+            { headers: await getAdminHeaders() },
           );
           const data = await res.json();
           if (cancelled) return;
@@ -89,7 +89,7 @@ export function LiveGameStatsDialog({ roomCode, hostName, gameId, status, adminP
       setError(null);
       setLoadedFromDb(false);
     };
-  }, [open, roomCode, gameId, isFinished, adminPassword]);
+  }, [open, roomCode, gameId, isFinished, getAdminHeaders]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

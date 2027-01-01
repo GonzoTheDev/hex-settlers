@@ -1,10 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useIsAdmin } from '@/hooks/useIsAdmin';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
 const Index = () => {
   const navigate = useNavigate();
   const { user, profile, loading } = useAuth();
+  const { isAdmin } = useIsAdmin();
 
   return (
     <main
@@ -20,6 +22,14 @@ const Index = () => {
 
       {/* Auth corner */}
       <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+        {isAdmin && (
+          <button
+            onClick={() => navigate('/admin')}
+            className="bg-black/40 hover:bg-black/60 backdrop-blur-sm text-white text-sm font-medium rounded-full px-4 py-1.5 transition-colors cursor-pointer"
+          >
+            🛡️ Admin
+          </button>
+        )}
         {!loading && (
           user ? (
             <button

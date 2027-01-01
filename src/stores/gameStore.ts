@@ -5,7 +5,7 @@ import * as Engine from '../engine/game';
 import { aiStep, getAiDelay, getAiName } from '../engine/ai';
 import { GameSession, generateCode } from '../network/session';
 import { playPing, resetPingNotes } from '../lib/sounds';
-import { checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
+import { banMessage, checkBan, trackGameCreated, trackPlayerJoined, updateGameStatus } from '../lib/adminTracking';
 import { getVictoryPoints } from '../engine/game';
 import { compressState, decompressState, isCompressed } from '../network/stateCompression';
 
@@ -878,7 +878,7 @@ interface GameStore {
       // Check ban first
       const banCheck = await checkBan();
       if (banCheck.banned) {
-        set({ lobbyError: 'You have been banned from this game.' });
+        set({ lobbyError: banMessage(banCheck) });
         return;
       }
       const code = generateCode();
@@ -897,7 +897,7 @@ interface GameStore {
       // Check ban first
       const banCheck = await checkBan();
       if (banCheck.banned) {
-        set({ lobbyError: 'You have been banned from this game.' });
+        set({ lobbyError: banMessage(banCheck) });
         return;
       }
       const cid = crypto.randomUUID();

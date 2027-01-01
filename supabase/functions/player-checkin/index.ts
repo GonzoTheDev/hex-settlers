@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { isRestrictionActive } from '../_shared/accountRules.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -29,7 +30,22 @@ Deno.serve(async (req) => {
 
     if (action === 'check_ban') {
       const { data } = await supabase.from('blocked_ips').select('id').eq('ip_address', ip).maybeSingle()
-      return json({ banned: !!data, ip })
+      if (data) return json({ banned: true, ip })
+
+      // A signed-in player's account may be banned or suspended. getClaims verifies
+      // the token's signature; the publishable key alone carries no user.
+      const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+      if (token && token.split('.').length === 3) {
+        const { data: claims } = await supabase.auth.getClaims(token)
+        const userId = claims?.claims?.sub
+        if (userId) {
+          const { data: restriction } = await supabase.from('banned_users').select('expires_at').eq('user_id', userId).maybeSingle()
+          if (restriction && isRestrictionActive(restriction.expires_at, new Date())) {
+            return json({ banned: true, suspended_until: restriction.expires_at, ip })
+          }
+        }
+      }
+      return json({ banned: false, ip })
     }
 
     if (action === 'create_game') {

@@ -1,11 +1,19 @@
+import { supabase } from '@/integrations/supabase/client';
+
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 async function callCheckin(body: Record<string, unknown>) {
   try {
+    // Signed-in players send their session so banned or suspended accounts are recognised.
+    const { data: { session } } = await supabase.auth.getSession();
     const res = await fetch(`${SUPABASE_URL}/functions/v1/player-checkin`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_KEY,
+        ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      },
       body: JSON.stringify(body),
     });
     return await res.json();
@@ -15,9 +23,15 @@ async function callCheckin(body: Record<string, unknown>) {
   }
 }
 
-export async function checkBan(): Promise<{ banned: boolean; ip?: string }> {
+export async function checkBan(): Promise<{ banned: boolean; ip?: string; suspended_until?: string | null }> {
   const result = await callCheckin({ action: 'check_ban' });
   return result ?? { banned: false };
+}
+
+export function banMessage(check: { suspended_until?: string | null }): string {
+  return check.suspended_until
+    ? `Your account is suspended until ${new Date(check.suspended_until).toLocaleString()}.`
+    : 'You have been banned from this game.';
 }
 
 export async function trackGameCreated(roomCode: string, hostName: string, mapSize: string, clientId?: string, opts?: { isPublic?: boolean; isRanked?: boolean; lobbyName?: string; aiPlayerCount?: number }): Promise<string | null> {

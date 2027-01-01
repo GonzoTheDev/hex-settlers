@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { canModerate, isRestrictionActive, SUSPENSION_DAYS, suspensionEnd } from '../_shared/accountRules.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -7,6 +8,21 @@ const corsHeaders = {
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+}
+
+// Returns the signed-in caller's user id if they hold the admin role, otherwise null.
+// The role check runs as the caller, never with the service key.
+async function getAdminId(req: Request): Promise<string | null> {
+  const authorization = req.headers.get('authorization') ?? ''
+  const token = authorization.replace(/^Bearer\s+/i, '')
+  if (!token) return null
+  const caller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: authorization } },
+  })
+  const { data, error } = await caller.auth.getUser(token)
+  if (error || !data.user) return null
+  const { data: isAdmin } = await caller.rpc('has_role', { _user_id: data.user.id, _role: 'admin' })
+  return isAdmin === true ? data.user.id : null
 }
 
 Deno.serve(async (req) => {
@@ -33,9 +49,10 @@ Deno.serve(async (req) => {
     }
   }
 
+  const adminId = await getAdminId(req)
   const adminPassword = Deno.env.get('ADMIN_PASSWORD')
   const password = req.headers.get('x-admin-password')
-  if (!password || password !== adminPassword) {
+  if (!adminId && (!password || password !== adminPassword)) {
     return json({ error: 'Unauthorized' }, 401)
   }
 
@@ -43,6 +60,16 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
   )
+
+  // Error response if this account must not be banned, suspended or deleted.
+  const refuseModeration = async (userId: string) => {
+    const { data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId).eq('role', 'admin')
+    if (error) return json({ error: error.message }, 500)
+    if (!canModerate({ id: userId, isAdmin: (data?.length ?? 0) > 0 }, adminId)) {
+      return json({ error: "Admin accounts can't be banned, suspended or deleted" }, 403)
+    }
+    return null
+  }
 
   try {
     if (action === 'get_final_state') {
@@ -94,8 +121,16 @@ Deno.serve(async (req) => {
       const { data: profiles } = await supabase.from('profiles').select('*')
       const profileMap = new Map((profiles ?? []).map(p => [p.id, p]))
 
-      const { data: bannedRows } = await supabase.from('banned_users').select('user_id')
-      const bannedSet = new Set((bannedRows ?? []).map(b => b.user_id))
+      const { data: bannedRows, error: bannedError } = await supabase.from('banned_users').select('user_id, expires_at')
+      if (bannedError) return json({ error: bannedError.message }, 500)
+      const now = new Date()
+      const restrictions = new Map<string, string | null>(
+        (bannedRows ?? []).filter(b => isRestrictionActive(b.expires_at, now)).map(b => [b.user_id, b.expires_at])
+      )
+
+      const { data: adminRows, error: adminError } = await supabase.from('user_roles').select('user_id').eq('role', 'admin')
+      if (adminError) return json({ error: adminError.message }, 500)
+      const adminSet = new Set((adminRows ?? []).map(r => r.user_id))
 
       // Get last IP for each user from player_sessions (by client_id matching user id, or by player_name matching username)
       const { data: allSessions } = await supabase.from('player_sessions').select('player_name, ip_address, city, region, country, joined_at, client_id').order('joined_at', { ascending: false })
@@ -131,7 +166,9 @@ Deno.serve(async (req) => {
           is_google: !!isGoogle,
           last_sign_in: lastSignIn ?? null,
           created_at: u.created_at,
-          is_banned: bannedSet.has(u.id),
+          is_admin: adminSet.has(u.id),
+          is_banned: restrictions.get(u.id) === null,
+          suspended_until: restrictions.get(u.id) ?? null,
           last_ip: lastSession?.ip_address ?? null,
           last_city: lastSession?.city ?? null,
           last_region: lastSession?.region ?? null,
@@ -195,12 +232,16 @@ Deno.serve(async (req) => {
     if (action === 'ban_user' && req.method === 'POST') {
       const { user_id, reason, ip_address } = await req.json()
       if (!user_id) return json({ error: 'user_id required' }, 400)
+      const refused = await refuseModeration(user_id)
+      if (refused) return refused
+
+      const { error: authError } = await supabase.auth.admin.updateUserById(user_id, { ban_duration: '876000h' })
+      if (authError) return json({ error: authError.message }, 500)
       const { error } = await supabase.from('banned_users').upsert(
-        { user_id, reason: reason || null },
+        { user_id, reason: reason || null, expires_at: null, banned_at: new Date().toISOString() },
         { onConflict: 'user_id' }
       )
       if (error) return json({ error: error.message }, 500)
-      await supabase.auth.admin.updateUserById(user_id, { ban_duration: '876000h' })
 
       // Also IP ban if ip_address provided
       if (ip_address) {
@@ -213,11 +254,34 @@ Deno.serve(async (req) => {
       return json({ success: true })
     }
 
+    if (action === 'suspend_user' && req.method === 'POST') {
+      const { user_id, days } = await req.json()
+      if (!user_id) return json({ error: 'user_id required' }, 400)
+      if (!SUSPENSION_DAYS.includes(days)) return json({ error: `days must be one of ${SUSPENSION_DAYS.join(', ')}` }, 400)
+      const refused = await refuseModeration(user_id)
+      if (refused) return refused
+
+      const { error: authError } = await supabase.auth.admin.updateUserById(user_id, { ban_duration: `${days * 24}h` })
+      if (authError) return json({ error: authError.message }, 500)
+      const now = new Date()
+      const { error } = await supabase.from('banned_users').upsert(
+        { user_id, reason: 'Suspended by admin', expires_at: suspensionEnd(days, now), banned_at: now.toISOString() },
+        { onConflict: 'user_id' }
+      )
+      if (error) return json({ error: error.message }, 500)
+      return json({ success: true })
+    }
+
+    // Lifts a ban or a suspension, including the IP block that a ban added.
     if (action === 'unban_user' && req.method === 'POST') {
       const { user_id } = await req.json()
       if (!user_id) return json({ error: 'user_id required' }, 400)
-      await supabase.from('banned_users').delete().eq('user_id', user_id)
-      await supabase.auth.admin.updateUserById(user_id, { ban_duration: 'none' })
+      const { error: authError } = await supabase.auth.admin.updateUserById(user_id, { ban_duration: 'none' })
+      if (authError) return json({ error: authError.message }, 500)
+      const { error } = await supabase.from('banned_users').delete().eq('user_id', user_id)
+      if (error) return json({ error: error.message }, 500)
+      const { error: ipError } = await supabase.from('blocked_ips').delete().eq('reason', `Auto-banned with user ${user_id}`)
+      if (ipError) return json({ error: ipError.message }, 500)
       return json({ success: true })
     }
 
@@ -273,6 +337,8 @@ Deno.serve(async (req) => {
     if (action === 'delete_player' && req.method === 'POST') {
       const { user_id } = await req.json()
       if (!user_id) return json({ error: 'user_id required' }, 400)
+      const refused = await refuseModeration(user_id)
+      if (refused) return refused
 
       await Promise.all([
         supabase.from('game_history').delete().eq('user_id', user_id),

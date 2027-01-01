@@ -5,6 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { LiveGameStatsDialog } from '@/components/admin/LiveGameStatsDialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useIsAdmin } from '@/hooks/useIsAdmin';
+import { useAuth } from '@/hooks/useAuth';
+import { SUSPENSION_DAYS } from '../../supabase/functions/_shared/accountRules';
+import { supabase } from '@/integrations/supabase/client';
 
 interface PlayerSession {
   id: string;
@@ -51,7 +56,9 @@ interface AdminUser {
   is_google: boolean;
   last_sign_in: string | null;
   created_at: string;
+  is_admin: boolean;
   is_banned: boolean;
+  suspended_until: string | null;
   last_ip: string | null;
   last_city: string | null;
   last_region: string | null;
@@ -100,12 +107,20 @@ function getCountryFlag(country: string): string {
   return map[country] ?? '🌍';
 }
 
-function AdminLogin({ onLogin }: { onLogin: (pw: string) => void }) {
+function AdminLogin({ onLogin, onSignIn }: { onLogin: (pw: string) => void; onSignIn?: () => void }) {
   const [pw, setPw] = useState('');
   return (
     <main className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="max-w-sm w-full space-y-4">
         <h1 className="text-2xl font-bold text-center text-foreground">🔒 Admin Login</h1>
+        {onSignIn ? (
+          <>
+            <Button onClick={onSignIn} className="w-full">Sign in with your admin account</Button>
+            <p className="text-center text-xs text-muted-foreground">or use the admin password</p>
+          </>
+        ) : (
+          <p className="text-center text-sm text-muted-foreground">Your account isn't an admin. Use the admin password.</p>
+        )}
         <Input type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder="Admin password"
           onKeyDown={e => e.key === 'Enter' && onLogin(pw)} />
         <Button onClick={() => onLogin(pw)} className="w-full">Login</Button>
@@ -128,15 +143,26 @@ export default function Admin() {
   const [userSearch, setUserSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'games' | 'users' | 'active' | 'ips'>('games');
   const navigate = useNavigate();
+  const { isAdmin, checking } = useIsAdmin();
+  const { user } = useAuth();
+  const hasAccess = isAdmin || !!password;
+
+  // A signed-in admin sends their session; otherwise the shared password is used.
+  const getAdminHeaders = useCallback(async () => {
+    const headers: Record<string, string> = { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY };
+    if (isAdmin) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) headers.Authorization = `Bearer ${session.access_token}`;
+    } else if (password) {
+      headers['x-admin-password'] = password;
+    }
+    return headers;
+  }, [isAdmin, password]);
 
   const apiCall = useCallback(async (action: string, method = 'GET', body?: unknown) => {
     const opts: RequestInit = {
       method,
-      headers: {
-        'x-admin-password': password!,
-        'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-        'Content-Type': 'application/json',
-      },
+      headers: { ...(await getAdminHeaders()), 'Content-Type': 'application/json' },
     };
     if (body) opts.body = JSON.stringify(body);
     const res = await fetch(
@@ -144,17 +170,19 @@ export default function Admin() {
       opts
     );
     if (res.status === 401) {
-      toast.error('Invalid password');
+      toast.error(isAdmin ? 'Your session has expired. Please sign in again.' : 'Invalid password');
       setPassword(null);
       setVerified(false);
       sessionStorage.removeItem('admin_pw');
       throw new Error('Unauthorized');
     }
-    return res.json();
-  }, [password]);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error ?? 'Request failed');
+    return data;
+  }, [getAdminHeaders, isAdmin]);
 
   const fetchData = useCallback(async () => {
-    if (!password) return;
+    if (checking || !hasAccess) return;
     setLoading(true);
     try {
       const [dashboard, userResult, activeResult] = await Promise.all([
@@ -167,20 +195,22 @@ export default function Admin() {
       setUsers(userResult.users ?? []);
       setActivePlayers(activeResult.players ?? []);
       setVerified(true);
-    } catch {
-      // handled in apiCall
+    } catch (e) {
+      // 401 is already reported in apiCall
+      const message = (e as Error).message;
+      if (message !== 'Unauthorized') toast.error(message);
     } finally {
       setLoading(false);
     }
-  }, [password, apiCall]);
+  }, [checking, hasAccess, apiCall]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
   useEffect(() => {
-    if (!password || !verified) return;
+    if (!hasAccess || !verified) return;
     const interval = setInterval(fetchData, 15000);
     return () => clearInterval(interval);
-  }, [password, verified, fetchData]);
+  }, [hasAccess, verified, fetchData]);
 
   const handleLogin = (pw: string) => {
     setPassword(pw);
@@ -189,17 +219,25 @@ export default function Admin() {
 
   const handleBlock = async () => {
     if (!blockIp.trim()) return;
-    await apiCall('block_ip', 'POST', { ip_address: blockIp.trim(), reason: blockReason.trim() || null });
-    setBlockIp('');
-    setBlockReason('');
-    toast.success('IP blocked');
-    fetchData();
+    try {
+      await apiCall('block_ip', 'POST', { ip_address: blockIp.trim(), reason: blockReason.trim() || null });
+      setBlockIp('');
+      setBlockReason('');
+      toast.success('IP blocked');
+      fetchData();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   };
 
   const handleUnblock = async (ip: string) => {
-    await apiCall('unblock_ip', 'POST', { ip_address: ip });
-    toast.success('IP unblocked');
-    fetchData();
+    try {
+      await apiCall('unblock_ip', 'POST', { ip_address: ip });
+      toast.success('IP unblocked');
+      fetchData();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   };
 
   const handleSpectate = (roomCode: string) => {
@@ -221,18 +259,28 @@ export default function Admin() {
       await apiCall('ban_user', 'POST', { user_id: userId, reason: `Banned by admin`, ip_address: ipAddress || undefined });
       toast.success(`${username} has been banned${ipAddress ? ` (IP ${ipAddress} also blocked)` : ''}`);
       fetchData();
-    } catch {
-      toast.error('Failed to ban user');
+    } catch (e) {
+      toast.error(`Failed to ban user: ${(e as Error).message}`);
+    }
+  };
+
+  const handleSuspendUser = async (userId: string, username: string, days: number) => {
+    try {
+      await apiCall('suspend_user', 'POST', { user_id: userId, days });
+      toast.success(`${username} has been suspended for ${days} day${days === 1 ? '' : 's'}`);
+      fetchData();
+    } catch (e) {
+      toast.error(`Failed to suspend user: ${(e as Error).message}`);
     }
   };
 
   const handleUnbanUser = async (userId: string, username: string) => {
     try {
       await apiCall('unban_user', 'POST', { user_id: userId });
-      toast.success(`${username} has been unbanned`);
+      toast.success(`${username}'s account is active again`);
       fetchData();
-    } catch {
-      toast.error('Failed to unban user');
+    } catch (e) {
+      toast.error(`Failed to restore account: ${(e as Error).message}`);
     }
   };
 
@@ -264,12 +312,14 @@ export default function Admin() {
       await apiCall('delete_player', 'POST', { user_id: userId });
       toast.success(`${username}'s account has been deleted`);
       fetchData();
-    } catch {
-      toast.error('Failed to delete player');
+    } catch (e) {
+      toast.error(`Failed to delete player: ${(e as Error).message}`);
     }
   };
 
-  if (!password) return <AdminLogin onLogin={handleLogin} />;
+  if (!checking && !hasAccess) {
+    return <AdminLogin onLogin={handleLogin} onSignIn={user ? undefined : () => navigate('/auth')} />;
+  }
 
   if (!verified) {
     return (
@@ -297,9 +347,15 @@ export default function Admin() {
             <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
               {loading ? '⏳' : '🔄'} Refresh
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => { setPassword(null); setVerified(false); sessionStorage.removeItem('admin_pw'); }}>
-              Logout
-            </Button>
+            {isAdmin ? (
+              <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+                ← Home
+              </Button>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={() => { setPassword(null); setVerified(false); sessionStorage.removeItem('admin_pw'); }}>
+                Logout
+              </Button>
+            )}
           </div>
         </div>
 
@@ -338,7 +394,7 @@ export default function Admin() {
               {activeGames.length === 0 && <p className="text-muted-foreground text-sm">No active games right now.</p>}
               {activeGames.map(g => (
                 <GameCard key={g.id} game={g} expanded={expandedGame === g.id}
-                  adminPassword={password!}
+                  getAdminHeaders={getAdminHeaders}
                   onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
                   onSpectate={() => handleSpectate(g.room_code)}
                   onBlockIp={(ip) => { setBlockIp(ip); setActiveTab('ips'); }}
@@ -350,7 +406,7 @@ export default function Admin() {
               <h2 className="text-xl font-bold text-foreground">📜 Game History ({finishedGames.length})</h2>
               {finishedGames.map(g => (
                 <GameCard key={g.id} game={g} expanded={expandedGame === g.id}
-                  adminPassword={password!}
+                  getAdminHeaders={getAdminHeaders}
                   onToggle={() => setExpandedGame(expandedGame === g.id ? null : g.id)}
                   onBlockIp={(ip) => { setBlockIp(ip); setActiveTab('ips'); }}
                 />
@@ -401,6 +457,9 @@ export default function Admin() {
                               </div>
                             )}
                             <span className="font-medium text-foreground">{u.username}</span>
+                            {u.is_admin && (
+                              <span className="text-xs px-1.5 py-0.5 rounded bg-primary/20 text-primary">Admin</span>
+                            )}
                           </div>
                         </td>
                         <td className="p-3 text-muted-foreground font-mono text-xs">{u.email}</td>
@@ -449,6 +508,10 @@ export default function Admin() {
                             <span className="text-xs px-1.5 py-0.5 rounded bg-destructive/20 text-destructive">
                               Banned
                             </span>
+                          ) : u.suspended_until ? (
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600">
+                              Suspended until {new Date(u.suspended_until).toLocaleString()}
+                            </span>
                           ) : (
                             <span className="text-xs px-1.5 py-0.5 rounded bg-green-500/20 text-green-400">
                               Active
@@ -475,33 +538,53 @@ export default function Admin() {
                             >
                               🔄 Reset Stats
                             </Button>
-                            {u.is_banned ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 text-xs text-green-400"
-                                onClick={() => handleUnbanUser(u.id, u.username)}
-                              >
-                                ✅ Unban
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 text-xs text-destructive"
-                                onClick={() => handleBanUser(u.id, u.username, u.last_ip)}
-                              >
-                                🚫 Ban + IP
-                              </Button>
+                            {!u.is_admin && (
+                              <>
+                                {u.is_banned || u.suspended_until ? (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 text-xs text-green-600"
+                                    onClick={() => handleUnbanUser(u.id, u.username)}
+                                  >
+                                    {u.is_banned ? '✅ Unban' : '✅ Lift suspension'}
+                                  </Button>
+                                ) : (
+                                  <>
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="sm" className="h-7 text-xs text-amber-600">
+                                          ⏸️ Suspend
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end">
+                                        {SUSPENSION_DAYS.map(days => (
+                                          <DropdownMenuItem key={days} onSelect={() => handleSuspendUser(u.id, u.username, days)}>
+                                            For {days} day{days === 1 ? '' : 's'}
+                                          </DropdownMenuItem>
+                                        ))}
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 text-xs text-destructive"
+                                      onClick={() => handleBanUser(u.id, u.username, u.last_ip)}
+                                    >
+                                      🚫 Ban + IP
+                                    </Button>
+                                  </>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 text-xs text-destructive"
+                                  onClick={() => handleDeletePlayer(u.id, u.username)}
+                                >
+                                  🗑️ Delete
+                                </Button>
+                              </>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 text-xs text-destructive"
-                              onClick={() => handleDeletePlayer(u.id, u.username)}
-                            >
-                              🗑️ Delete
-                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -646,12 +729,12 @@ function StatCard({ label, value, emoji }: { label: string; value: number; emoji
   );
 }
 
-function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish, adminPassword }: {
+function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish, getAdminHeaders }: {
   game: GameSession; expanded: boolean; onToggle: () => void;
   onSpectate?: () => void;
   onBlockIp: (ip: string) => void;
   onFinish?: () => void;
-  adminPassword: string;
+  getAdminHeaders: () => Promise<Record<string, string>>;
 }) {
   const statusColors: Record<string, string> = {
     lobby: 'bg-accent/20 text-accent-foreground',
@@ -704,7 +787,7 @@ function GameCard({ game, expanded, onToggle, onSpectate, onBlockIp, onFinish, a
                 👁️ Spectate
               </Button>
             )}
-            <LiveGameStatsDialog roomCode={game.room_code} hostName={game.host_name} gameId={game.id} status={game.status} adminPassword={adminPassword} />
+            <LiveGameStatsDialog roomCode={game.room_code} hostName={game.host_name} gameId={game.id} status={game.status} getAdminHeaders={getAdminHeaders} />
 
             {onFinish && game.status !== 'finished' && (
               <Button size="sm" variant="destructive" onClick={onFinish}>
